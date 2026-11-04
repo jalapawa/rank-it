@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { promptsById } from '../../content/deck';
 import { captain, currentDealPlayer, type PhoneGame } from '../../engine/round';
 import { usePhoneGame } from '../../store/phoneGame';
 import { colors, fonts, glow } from '../../theme';
@@ -24,6 +25,7 @@ export function DealView({ game, header }: { game: PhoneGame; header: ReactNode 
   const number = game.numbers[player.id];
   const isCaptain = captain(game).id === player.id;
   const last = game.dealt + 1 >= game.players.length;
+  const prompt = game.promptId ? promptsById.get(game.promptId) : undefined;
 
   return (
     <View style={styles.wrap}>
@@ -33,6 +35,11 @@ export function DealView({ game, header }: { game: PhoneGame; header: ReactNode 
           Round {game.round} · Player {game.dealt + 1} of {game.players.length}
           {isCaptain ? ' · captain' : ''}
         </Text>
+        {prompt && (
+          <Text style={styles.prompt} numberOfLines={2}>
+            {prompt.text}
+          </Text>
+        )}
         <Text style={styles.pass}>Pass the phone to</Text>
         <Text style={[styles.name, { color: player.color, textShadowColor: `${player.color}99` }]} numberOfLines={1}>
           {player.name}
@@ -92,7 +99,7 @@ export function DealView({ game, header }: { game: PhoneGame; header: ReactNode 
           style={({ pressed }) => [styles.next, !seen && styles.nextDisabled, pressed && { opacity: 0.8 }]}
         >
           <Text style={[styles.nextText, !seen && { color: colors.muted }]}>
-            {last ? 'Got it · pick the prompt' : 'Got it, next player'}
+            {last ? 'Got it · to the board' : 'Got it, next player'}
           </Text>
         </Pressable>
       </View>
@@ -105,6 +112,19 @@ const styles = StyleSheet.create({
   left: { flex: 1, gap: 8 },
   small: { fontFamily: fonts.bodySemi, fontSize: 12, letterSpacing: 0.6, color: colors.muted, textTransform: 'uppercase' },
   pass: { fontFamily: fonts.body, fontSize: 18, color: colors.muted },
+  // This round's prompt, so everyone knows what their number means.
+  prompt: {
+    alignSelf: 'flex-start',
+    maxWidth: 380,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    backgroundColor: colors.card,
+    fontFamily: fonts.display,
+    fontSize: 14,
+    lineHeight: 18,
+    color: colors.cardInk,
+  },
   name: {
     fontFamily: fonts.displayBold,
     fontSize: 64,
