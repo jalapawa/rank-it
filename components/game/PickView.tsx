@@ -14,8 +14,8 @@ import { useHaptic } from '../haptics';
 
 const KIND: Record<PromptKind, string> = { talk: 'Talk', act: 'Act', finish: 'Finish' };
 /** How far left (in points) a swipe must go, or how fast, to count. */
-const SWIPE_DISTANCE = 120;
-const SWIPE_SPEED = 700;
+const SWIPE_DISTANCE = 500;
+const SWIPE_SPEED = 1500;
 /** Each card starts falling a little after the one to its left. */
 const STAGGER = 0.12;
 const FALL_MS = 520;
