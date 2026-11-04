@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { deck } from '../content/deck';
 import { dealNumbers, PROMPT_CHOICES } from '../engine/deal';
 import { filterDeck } from '../engine/deck';
-import { roundReducer, type PhoneGame, type Player, type RoundAction } from '../engine/round';
+import { roundReducer, upcomingPlayers, type PhoneGame, type Player, type RoundAction } from '../engine/round';
 import { shuffle } from '../engine/shuffle';
 import type { DeckFilter } from '../engine/types';
 
@@ -14,6 +14,10 @@ interface PhoneGameStore {
   start: (players: Player[], filter: DeckFilter) => void;
   dealNext: () => void;
   pick: (promptId: string) => void;
+  /** Swipe: discard the 4 offered prompts and offer 4 new ones. */
+  redraw: () => void;
+  /** Queue an edited player list; it takes effect from the next round. */
+  setPlayers: (players: Player[]) => void;
   /** Returns true if the board changed (so the dragged card knows whether to snap back). */
   place: (playerId: string, slot: number) => boolean;
   unplace: (playerId: string) => boolean;
@@ -56,6 +60,13 @@ export const usePhoneGame = create<PhoneGameStore>()((set, get) => {
       dispatch({ type: 'dealNext', refill });
     },
     pick: (promptId) => dispatch({ type: 'pick', promptId }),
+    redraw: () => {
+      const game = get().game;
+      // After the discards go to the back the deck only runs short if the whole filtered deck is tiny.
+      const short = game && game.deck.length + game.choices.length < PROMPT_CHOICES * 2;
+      dispatch({ type: 'redraw', refill: short ? freshDeck() : undefined });
+    },
+    setPlayers: (players) => dispatch({ type: 'setPlayers', players }),
     place: (playerId, slot) => dispatch({ type: 'place', playerId, slot }),
     unplace: (playerId) => dispatch({ type: 'unplace', playerId }),
     lockIn: () => dispatch({ type: 'lockIn' }),
@@ -63,7 +74,8 @@ export const usePhoneGame = create<PhoneGameStore>()((set, get) => {
     nextRound: () => {
       const game = get().game;
       if (!game) return;
-      dispatch({ type: 'nextRound', numbers: dealNumbers(game.players.map((p) => p.id)) });
+      // Deal for the list the next round will actually use (queued edits included).
+      dispatch({ type: 'nextRound', numbers: dealNumbers(upcomingPlayers(game).map((p) => p.id)) });
     },
     quit: () => set({ game: null }),
   };

@@ -7,6 +7,7 @@ import { seededRng } from '../random';
 import {
   allPlaced,
   captain,
+  nextCaptain,
   currentDealPlayer,
   roundReducer,
   slotRows,
@@ -158,5 +159,78 @@ describe('slotRows', () => {
     assert.deepEqual(slotRows(6), [3, 3]);
     assert.deepEqual(slotRows(7), [4, 3]);
     assert.deepEqual(slotRows(10), [5, 5]);
+  });
+});
+
+describe('redraw (swipe for new prompts)', () => {
+  it('sends the 4 offered prompts to the back and offers the next 4', () => {
+    const g = run([newGame(), ...dealAll(), { type: 'redraw' }]);
+    assert.equal(g.phase, 'pick');
+    assert.deepEqual(g.choices, ['e', 'f', 'g', 'a']);
+    assert.deepEqual(g.deck, ['b', 'c', 'd']);
+  });
+  it('only works while the captain is picking', () => {
+    const dealing = run([newGame()]);
+    assert.equal(roundReducer(dealing, { type: 'redraw' }), dealing);
+  });
+});
+
+describe('editing players mid-game', () => {
+  const extra: Player = { id: 'p9', name: 'Ben', color: '#000' };
+  const atReveal = () =>
+    run([
+      newGame(),
+      ...dealAll(),
+      { type: 'pick', promptId: 'a' },
+      ...ids.map((id, slot): RoundAction => ({ type: 'place', playerId: id, slot })),
+      { type: 'lockIn' },
+    ]);
+  const next = (g: PhoneGame) => {
+    const upcoming = g.pendingPlayers ?? g.players;
+    return run([{ type: 'nextRound', numbers: dealNumbers(upcoming.map((p) => p.id), seededRng(3)) }], g);
+  };
+
+  it('queues edits during a round and applies them at the next round', () => {
+    let g = atReveal();
+    const edited = [players[0], extra, ...players.slice(1)];
+    g = run([{ type: 'setPlayers', players: edited }], g);
+    assert.equal(g.players.length, 4); // this round is untouched
+    assert.equal(g.slots.length, 4);
+    g = next(g);
+    assert.deepEqual(g.players.map((p) => p.name), ['Mia', 'Ben', 'Jonas', 'Lea', 'Tom']);
+    assert.equal(g.pendingPlayers, null);
+    assert.ok(g.numbers['p9'] >= 1 && g.numbers['p9'] <= 10);
+  });
+  it('keeps the pointer on the current captain and moves one step in the new order', () => {
+    // Mia captains round 1. Ben is seated right after her, so he captains next.
+    let g = run([{ type: 'setPlayers', players: [players[0], extra, ...players.slice(1)] }], atReveal());
+    assert.equal(nextCaptain(g).name, 'Ben');
+    g = next(g);
+    assert.equal(captain(g).name, 'Ben');
+  });
+  it('follows a reorder', () => {
+    // New seating: Lea, Mia, Tom, Jonas. After Mia comes Tom.
+    const reordered = [players[2], players[0], players[3], players[1]];
+    const g = next(run([{ type: 'setPlayers', players: reordered }], atReveal()));
+    assert.equal(captain(g).name, 'Tom');
+  });
+  it('passes the captaincy to whoever sits in the removed captain\'s seat', () => {
+    // Mia (seat 0, captain) leaves: Jonas now sits in seat 0.
+    const g = next(run([{ type: 'setPlayers', players: players.slice(1) }], atReveal()));
+    assert.equal(captain(g).name, 'Jonas');
+    assert.equal(g.players.length, 3);
+  });
+  it('rejects lists that are too short, too long or have duplicates', () => {
+    const g = atReveal();
+    assert.equal(roundReducer(g, { type: 'setPlayers', players: players.slice(0, 2) }), g);
+    assert.equal(roundReducer(g, { type: 'setPlayers', players: [players[0], players[0], players[1]] }), g);
+  });
+  it('treats an unchanged list as no edit', () => {
+    const g = run([{ type: 'setPlayers', players: [...players] }], atReveal());
+    assert.equal(g.pendingPlayers, null);
+  });
+  it('refuses to start a round without a number for every player', () => {
+    const g = run([{ type: 'setPlayers', players: [...players, extra] }], atReveal());
+    assert.equal(roundReducer(g, { type: 'nextRound', numbers: dealNumbers(ids, seededRng(1)) }), g);
   });
 });

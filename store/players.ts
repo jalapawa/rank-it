@@ -10,6 +10,10 @@ interface PlayersState {
   roster: Player[];
   add: (name: string) => void;
   remove: (id: string) => void;
+  /** Move a player to a new seat (index), shifting the others along. */
+  move: (id: string, toIndex: number) => void;
+  /** Replace the whole list (used to start mid-game edits from the game's current players). */
+  setRoster: (roster: Player[]) => void;
 }
 
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -29,6 +33,15 @@ export const usePlayers = create<PlayersState>()(
         set({ roster: [...roster, { id: newId(), name, color }] });
       },
       remove: (id) => set({ roster: get().roster.filter((p) => p.id !== id) }),
+      move: (id, toIndex) => {
+        const roster = [...get().roster];
+        const from = roster.findIndex((p) => p.id === id);
+        if (from < 0 || toIndex < 0 || toIndex >= roster.length || from === toIndex) return;
+        const [player] = roster.splice(from, 1);
+        roster.splice(toIndex, 0, player);
+        set({ roster });
+      },
+      setRoster: (roster) => set({ roster }),
     }),
     { name: 'rankit-players', storage: createJSONStorage(() => AsyncStorage) },
   ),

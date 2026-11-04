@@ -1,14 +1,18 @@
 // Phone-only mode as a state machine.
 //
 //   deal ──(last player dealt)──▶ pick ──(captain picks)──▶ rank ──(lock in)──▶ reveal
-//    ▲                                                                           │
+//    ▲                              ↺ redraw                                     │
 //    └───────────────────────────────(next round)─────────────────────────────────┘
+//
+// Player edits (add, remove, reorder) can happen any time, but are queued and
+// only take effect when the next round starts, so a round in progress never
+// has someone without a number or a missing slot.
 //
 // Each action is only accepted in its phase; anything else returns the state
 // unchanged. Randomness (shuffled deck, dealt numbers) arrives inside actions,
 // so the same state + action always gives the same next state.
 
-import { PROMPT_CHOICES } from './deal';
+import { MAX_PLAYERS, MIN_PLAYERS, PROMPT_CHOICES } from './deal';
 
 export interface Player {
   id: string;
@@ -40,6 +44,8 @@ export interface PhoneGame {
   slots: (string | null)[];
   /** Player ids whose card has been flipped */
   revealed: string[];
+  /** Edited player list waiting for the next round, or null if unchanged */
+  pendingPlayers: Player[] | null;
 }
 
 export type RoundAction =
@@ -47,6 +53,10 @@ export type RoundAction =
   /** `refill` (a fresh shuffle) is only used if the deck runs too low to offer 4 prompts */
   | { type: 'dealNext'; refill?: string[] }
   | { type: 'pick'; promptId: string }
+  /** Discard the 4 offered prompts (to the back of the deck) and offer the next 4 */
+  | { type: 'redraw'; refill?: string[] }
+  /** Queue an edited player list (3–10 players) for the next round */
+  | { type: 'setPlayers'; players: Player[] }
   | { type: 'place'; playerId: string; slot: number }
   | { type: 'unplace'; playerId: string }
   | { type: 'lockIn' }
@@ -69,6 +79,7 @@ export function roundReducer(game: PhoneGame | null, action: RoundAction): Phone
         promptId: null,
         slots: [],
         revealed: [],
+        pendingPlayers: null,
       },
       action.numbers,
     );
@@ -81,17 +92,23 @@ export function roundReducer(game: PhoneGame | null, action: RoundAction): Phone
       const dealt = game.dealt + 1;
       if (dealt < game.players.length) return { ...game, dealt };
       // Everyone has seen their number: draw the captain's choices.
-      let deck = game.deck;
-      if (deck.length < PROMPT_CHOICES && action.refill) {
-        deck = [...deck, ...action.refill.filter((id) => !deck.includes(id))];
-      }
-      return {
-        ...game,
-        dealt,
-        phase: 'pick',
-        choices: deck.slice(0, PROMPT_CHOICES),
-        deck: deck.slice(PROMPT_CHOICES),
-      };
+      return { ...game, dealt, phase: 'pick', ...drawChoices(game.deck, action.refill) };
+    }
+
+    case 'redraw': {
+      if (game.phase !== 'pick') return game;
+      // The discarded prompts go to the back, so they come round again later.
+      return { ...game, ...drawChoices([...game.deck, ...game.choices], action.refill) };
+    }
+
+    case 'setPlayers': {
+      const ids = action.players.map((p) => p.id);
+      if (action.players.length < MIN_PLAYERS || action.players.length > MAX_PLAYERS) return game;
+      if (new Set(ids).size !== ids.length) return game;
+      const unchanged =
+        ids.length === game.players.length &&
+        ids.every((id, i) => id === game.players[i].id && action.players[i].name === game.players[i].name);
+      return { ...game, pendingPlayers: unchanged ? null : action.players };
     }
 
     case 'pick': {
@@ -142,13 +159,34 @@ export function roundReducer(game: PhoneGame | null, action: RoundAction): Phone
 
     case 'nextRound': {
       if (game.phase !== 'reveal') return game;
+      const players = game.pendingPlayers ?? game.players;
+      if (players.some((p) => action.numbers[p.id] === undefined)) return game; // every player needs a number
       return startRound(
-        { ...game, captainIndex: (game.captainIndex + 1) % game.players.length, round: game.round + 1 },
+        { ...game, players, pendingPlayers: null, captainIndex: nextCaptainIndexIn(game, players), round: game.round + 1 },
         action.numbers,
       );
     }
   }
   return game;
+}
+
+/** Offer the first 4 of the deck, topping it up with `refill` (a fresh shuffle) if it runs short. */
+function drawChoices(deck: string[], refill?: string[]): { choices: string[]; deck: string[] } {
+  let d = deck;
+  if (d.length < PROMPT_CHOICES && refill) d = [...d, ...refill.filter((id) => !d.includes(id))];
+  return { choices: d.slice(0, PROMPT_CHOICES), deck: d.slice(PROMPT_CHOICES) };
+}
+
+/**
+ * Who captains next, given the list the next round will use.
+ * The pointer stays on the current captain and moves one step in the new order.
+ * If the current captain was removed, whoever now sits in their seat goes next.
+ */
+function nextCaptainIndexIn(game: PhoneGame, players: Player[]): number {
+  const current = game.players[game.captainIndex].id;
+  const at = players.findIndex((p) => p.id === current);
+  if (at >= 0) return (at + 1) % players.length;
+  return game.captainIndex % players.length;
 }
 
 function startRound(game: PhoneGame, numbers: Record<string, number>): PhoneGame {
@@ -184,7 +222,20 @@ export const allPlaced = (game: PhoneGame): boolean => game.slots.length > 0 && 
 /** Players not yet in a slot, in seating order. */
 export const trayPlayers = (game: PhoneGame): Player[] => game.players.filter((p) => !game.slots.includes(p.id));
 
-export const nextCaptain = (game: PhoneGame): Player => game.players[(game.captainIndex + 1) % game.players.length];
+/** Next round's captain, taking any queued player edits into account. */
+export function nextCaptain(game: PhoneGame): Player {
+  const players = game.pendingPlayers ?? game.players;
+  return players[nextCaptainIndexIn(game, players)];
+}
+
+/** Next round's captain if `players` were the new list (for previews while editing). */
+export function nextCaptainFor(game: PhoneGame, players: Player[]): Player | undefined {
+  if (players.length === 0) return undefined;
+  return players[nextCaptainIndexIn(game, players)];
+}
+
+/** The player list the next round will use. */
+export const upcomingPlayers = (game: PhoneGame): Player[] => game.pendingPlayers ?? game.players;
 
 /**
  * How many slots go in each row: up to 5 in one row, otherwise two rows

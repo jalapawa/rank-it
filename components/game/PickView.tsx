@@ -1,6 +1,9 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import type { ReactNode } from 'react';
+import { useCallback, useRef, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { promptsById } from '../../content/deck';
 import { captain, type PhoneGame } from '../../engine/round';
@@ -10,13 +13,65 @@ import { colors, fonts, glow, scaleGradient, scaleStops, spiceColors, spiceNames
 import { useHaptic } from '../haptics';
 
 const KIND: Record<PromptKind, string> = { talk: 'Talk', act: 'Act', finish: 'Finish' };
+const SPRING = { damping: 20, stiffness: 200 };
+/** How far left (in points) a swipe must go, or how fast, to count. */
+const SWIPE_DISTANCE = 120;
+const SWIPE_SPEED = 700;
 
-/** The captain chooses one of up to 4 prompts. */
+/**
+ * The captain chooses one of up to 4 prompts.
+ * Hidden extra: swipe the row right-to-left to discard all 4 and get 4 new ones.
+ */
 export function PickView({ game, header }: { game: PhoneGame; header: ReactNode }) {
   const pick = usePhoneGame((s) => s.pick);
+  const redraw = usePhoneGame((s) => s.redraw);
   const haptic = useHaptic();
   const lead = captain(game);
   const prompts = game.choices.map((id) => promptsById.get(id)).filter((p) => p !== undefined);
+
+  // How far the row is pushed sideways. 0 = in place, -width = gone off the left.
+  const offset = useSharedValue(0);
+  const rowWidth = useSharedValue(800); // for the UI thread
+  const widthRef = useRef(800); // the same number for JavaScript
+  const lastX = useSharedValue(0);
+  const lastVX = useSharedValue(0);
+
+  // Runs on the JS thread once the old row has left the screen.
+  const bringNew = useCallback(() => {
+    haptic('select');
+    redraw();
+    // Jump to just off the right edge (where the new prompts appear), then slide in.
+    offset.value = withSequence(withTiming(widthRef.current, { duration: 0 }), withSpring(0, SPRING));
+  }, [haptic, redraw]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const swipe = usePanGesture({
+    activeOffsetX: [-24, 100000], // only a leftward drag starts it, so taps still pick
+    failOffsetY: [-30, 30], // a mostly vertical drag isn't a swipe
+    onUpdate: (e) => {
+      'worklet';
+      lastX.value = e.translationX;
+      lastVX.value = e.velocityX;
+      offset.value = Math.min(0, e.translationX);
+    },
+    onDeactivate: () => {
+      'worklet';
+      if (lastX.value < -SWIPE_DISTANCE || lastVX.value < -SWIPE_SPEED) {
+        offset.value = withTiming(-rowWidth.value, { duration: 180 }, (finished) => {
+          if (finished) scheduleOnRN(bringNew);
+        });
+      } else {
+        offset.value = withSpring(0, SPRING); // not far enough: snap back
+      }
+    },
+  });
+
+  const rowStyle = useAnimatedStyle(() => {
+    const w = rowWidth.value || 1;
+    return {
+      opacity: 1 - Math.min(1, (Math.abs(offset.value) / w) * 1.4),
+      transform: [{ translateX: offset.value }],
+    };
+  });
 
   return (
     <View style={styles.wrap}>
@@ -31,7 +86,14 @@ export function PickView({ game, header }: { game: PhoneGame; header: ReactNode 
       {prompts.length === 0 ? (
         <Text style={styles.empty}>No prompts match your settings. Raise the spice or turn acting prompts back on.</Text>
       ) : (
-        <View style={styles.row}>
+        <GestureDetector gesture={swipe}>
+          <Animated.View
+            style={[styles.row, rowStyle]}
+            onLayout={(e) => {
+              rowWidth.value = e.nativeEvent.layout.width;
+              widthRef.current = e.nativeEvent.layout.width;
+            }}
+          >
           {prompts.map((p) => {
             const tint = spiceColors[p.spice - 1];
             return (
@@ -75,7 +137,8 @@ export function PickView({ game, header }: { game: PhoneGame; header: ReactNode 
               </Pressable>
             );
           })}
-        </View>
+          </Animated.View>
+        </GestureDetector>
       )}
       <Text style={styles.hint}>Tap one to play it. The other three go back into the deck.</Text>
     </View>

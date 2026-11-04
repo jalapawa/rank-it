@@ -55,5 +55,15 @@ export function PhoneIcon({ color, size = 40 }: IconProps) {
   );
 }
 
+export function PeopleIcon({ color, size = 20 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx={9} cy={8} r={3.5} stroke={color} {...stroke} />
+      <Path stroke={color} {...stroke} d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" />
+      <Path stroke={color} {...stroke} d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.4c1.8.8 3 2.9 3 5.6" />
+    </Svg>
+  );
+}
+
 export const FLAME_PATH =
   'M12 1.5c.7 3.2 3.6 5.3 5.2 8.1A7 7 0 1 1 5 12.6c.7-2.2 2.2-3.7 3.3-4.7.2 1.7 1 3 2.2 3.4.7-3 1.4-6.2 1.5-9.8z';
