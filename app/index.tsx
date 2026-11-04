@@ -21,11 +21,6 @@ export default function Home() {
 
   return (
     <Screen style={styles.screen}>
-      <View style={styles.settings}>
-        <IconButton label="Settings" onPress={() => router.push('/settings')}>
-          <GearIcon color={colors.muted} />
-        </IconButton>
-      </View>
       <View style={styles.left}>
         <View>
           <Text style={[styles.logo, { color: colors.ink, textShadowColor: `${colors.ice}8C` }]}>RANK</Text>
@@ -80,18 +75,24 @@ export default function Home() {
           icon={<PhoneIcon color={colors.pink} />}
           onPress={() => router.push('/play')}
         />
-        {savedGame && (
-          <Pressable
-            onPress={() => router.push('/play/game')}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.resume, pressed && { opacity: 0.8 }]}
-          >
-            <Text style={styles.resumeText}>Resume game</Text>
-            <Text style={styles.resumeMeta}>
-              Round {savedGame.round} · {savedGame.players.length} players
-            </Text>
-          </Pressable>
-        )}
+        {/* Bottom row: Resume (when a game is saved) and the settings gear, side by side. */}
+        <View style={styles.bottomRow}>
+          {savedGame && (
+            <Pressable
+              onPress={() => router.push('/play/game')}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.resume, pressed && { opacity: 0.8 }]}
+            >
+              <Text style={styles.resumeText}>Resume game</Text>
+              <Text style={styles.resumeMeta}>
+                Round {savedGame.round} · {savedGame.players.length} players
+              </Text>
+            </Pressable>
+          )}
+          <IconButton label="Settings" onPress={() => router.push('/settings')}>
+            <GearIcon color={colors.muted} />
+          </IconButton>
+        </View>
       </View>
     </Screen>
   );
@@ -101,7 +102,7 @@ const styles = StyleSheet.create({
   screen: { flexDirection: 'row', alignItems: 'center', gap: 40 },
   left: { flex: 1, gap: 14 },
   right: { width: 350, gap: 16 },
-  settings: { position: 'absolute', top: 16, right: 44 },
+  bottomRow: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 10 },
   drink: {
     width: 52,
     height: 44,
@@ -114,6 +115,7 @@ const styles = StyleSheet.create({
   },
   drinkOn: { borderColor: colors.gold, boxShadow: glow(colors.gold, 14, '59') },
   resume: {
+    flex: 1,
     height: 46,
     paddingHorizontal: 18,
     borderRadius: 16,
