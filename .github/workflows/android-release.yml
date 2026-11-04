@@ -35,7 +35,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-          cache: gradle
+          # No Gradle cache here: android/ doesn't exist until prebuild runs,
+          # so setup-java finds no Gradle files to key a cache on and fails.
 
       - name: Install dependencies
         run: npm ci
