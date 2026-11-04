@@ -8,6 +8,7 @@ import {
   allPlaced,
   captain,
   nextCaptain,
+  nextToReveal,
   roundShots,
   wrongCards,
   currentDealPlayer,
@@ -118,9 +119,9 @@ describe('reveal and next round', () => {
       { type: 'lockIn' },
     ]);
 
-  it('flips each card once', () => {
-    const g = run([{ type: 'reveal', playerId: 'p2' }, { type: 'reveal', playerId: 'p2' }], locked());
-    assert.deepEqual(g.revealed, ['p2']);
+  it('flips each card once, left to right', () => {
+    const g = run([{ type: 'reveal', playerId: 'p0' }, { type: 'reveal', playerId: 'p0' }], locked());
+    assert.deepEqual(g.revealed, ['p0']);
   });
   it('rotates the captain and deals fresh numbers', () => {
     const numbers = dealNumbers(ids, seededRng(99));
@@ -237,47 +238,40 @@ describe('editing players mid-game', () => {
   });
 });
 
-describe('wrong cards (judged in reveal order)', () => {
-  // Board with fixed numbers: slots left→right hold p0..p3.
-  const board = (numbers: number[], revealOrder: string[]): PhoneGame => ({
+describe('wrong cards (revealed left to right)', () => {
+  // Board with fixed numbers: slots left→right hold p0..p3; p0 (Mia) is captain.
+  const board = (numbers: number[], revealedCount: number): PhoneGame => ({
     ...run([newGame()]),
     phase: 'reveal',
     slots: ['p0', 'p1', 'p2', 'p3'],
     numbers: { p0: numbers[0], p1: numbers[1], p2: numbers[2], p3: numbers[3] },
-    revealed: revealOrder,
+    revealed: ['p0', 'p1', 'p2', 'p3'].slice(0, revealedCount),
   });
 
-  it('marks nothing when the order is right', () => {
-    assert.deepEqual(wrongCards(board([2, 4, 7, 9], ['p0', 'p1', 'p2', 'p3'])), []);
+  it('only lets the next card from the left be flipped', () => {
+    let g = board([2, 4, 7, 9], 0);
+    assert.equal(nextToReveal(g), 'p0');
+    assert.equal(roundReducer(g, { type: 'reveal', playerId: 'p2' }), g); // skipping ahead does nothing
+    g = run([{ type: 'reveal', playerId: 'p0' }], g);
+    assert.equal(nextToReveal(g), 'p1');
+    g = run([{ type: 'reveal', playerId: 'p1' }, { type: 'reveal', playerId: 'p2' }, { type: 'reveal', playerId: 'p3' }], g);
+    assert.equal(nextToReveal(g), undefined);
   });
-  it('marks a card that is out of order with the cards revealed before it', () => {
-    // 2, 8, 5, 9: flipping left to right, 5 comes after 8 → wrong
-    assert.deepEqual(wrongCards(board([2, 8, 5, 9], ['p0', 'p1', 'p2', 'p3'])), ['p2']);
+  it('marks nothing when every card is higher than the one before', () => {
+    assert.deepEqual(wrongCards(board([2, 4, 7, 9], 4)), []);
   });
-  it('depends on reveal order: the first-flipped card sets the reference', () => {
-    // Same board, but 5 is flipped before 8: now 8 is the odd one out
-    assert.deepEqual(wrongCards(board([2, 8, 5, 9], ['p0', 'p2', 'p1', 'p3'])), ['p1']);
+  it('marks a card lower than the card revealed just before it', () => {
+    assert.deepEqual(wrongCards(board([2, 8, 5, 9], 4)), ['p2']); // 5 < 8; 9 > 5 is fine
+    assert.deepEqual(wrongCards(board([9, 2, 5, 7], 4)), ['p1']); // only 2 < 9
+    assert.deepEqual(wrongCards(board([4, 3, 2, 1], 4)), ['p1', 'p2', 'p3']);
   });
-  it('ignores wrong cards in later comparisons', () => {
-    // 3, 9, 4, 6 flipped left to right: 9 is fine at first, 4 is wrong (after 9),
-    // then 6 is judged only against 3 and 9 → wrong again (6 < 9 but to its right)
-    assert.deepEqual(wrongCards(board([3, 9, 4, 6], ['p0', 'p1', 'p2', 'p3'])), ['p2', 'p3']);
-    // Flip 4 and 6 first: then 9 (between them) is the only wrong card
-    assert.deepEqual(wrongCards(board([3, 9, 4, 6], ['p2', 'p3', 'p0', 'p1'])), ['p1']);
+  it('only judges cards that have been revealed', () => {
+    assert.deepEqual(wrongCards(board([2, 8, 5, 9], 2)), []);
+    assert.deepEqual(wrongCards(board([2, 8, 5, 9], 3)), ['p2']);
   });
-  it('a card after a wrong one is right if it fits the non-wrong cards', () => {
-    // 1, 10, 2, 3: flip 1, 10, then 2 is wrong (after 10); 3 is also below 10 → wrong
-    assert.deepEqual(wrongCards(board([1, 10, 2, 3], ['p0', 'p1', 'p2', 'p3'])), ['p2', 'p3']);
-    // flip 1, 2, 3 first: all fine; 10 sits between 1 and 2 → wrong, others stay right
-    assert.deepEqual(wrongCards(board([1, 10, 2, 3], ['p0', 'p2', 'p3', 'p1'])), ['p1']);
-  });
-  it('gives each wrong player 1 shot and the captain 1 per wrong card', () => {
-    // captain is p0 (Mia)
-    const g = board([2, 8, 5, 9], ['p0', 'p1', 'p2', 'p3']);
-    assert.deepEqual(roundShots(g), { p2: 1, p0: 1 });
-    // captain's own card wrong: drinks for both
-    const g2 = board([9, 2, 5, 7], ['p1', 'p2', 'p3', 'p0']);
-    assert.deepEqual(wrongCards(g2), ['p0']);
-    assert.deepEqual(roundShots(g2), { p0: 2 });
+  it('gives each wrong player 1 shot and the captain 1 per wrong card, own card counted once', () => {
+    assert.deepEqual(roundShots(board([2, 8, 5, 9], 4)), { p2: 1, p0: 1 });
+    assert.deepEqual(roundShots(board([4, 3, 2, 1], 4)), { p1: 1, p2: 1, p3: 1, p0: 3 });
+    assert.deepEqual(roundShots(board([2, 4, 7, 9], 4)), {});
   });
 });

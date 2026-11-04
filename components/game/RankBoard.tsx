@@ -1,9 +1,25 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
 
-import { allPlaced, captain, nextCaptain, trayPlayers, wrongCards, type PhoneGame } from '../../engine/round';
+import {
+  allPlaced,
+  captain,
+  nextCaptain,
+  nextToReveal,
+  roundShots,
+  trayPlayers,
+  wrongCards,
+  type PhoneGame,
+} from '../../engine/round';
 import type { Prompt } from '../../engine/types';
 import { usePhoneGame } from '../../store/phoneGame';
 import { useSettings } from '../../store/settings';
@@ -16,7 +32,9 @@ import { playSound } from '../sounds';
 
 interface Flight {
   key: string;
-  from: { x: number; y: number };
+  /** Whose shot counter this glass adds to when it lands */
+  target: string;
+  delay: number;
 }
 
 /** The ranking board, used both while ranking and after lock-in for the reveal. */
@@ -38,12 +56,15 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
   const wrong = wrongCards(game);
   const lead = captain(game);
 
-  // Drinking mode: every newly wrong card sends a glass flying to the captain.
-  // Cards that were already wrong when this board opened (e.g. after resuming)
-  // count straight away instead of replaying their animation.
+  const next = nextToReveal(game);
+
+  // Drinking mode: for each newly wrong card, one glass flies in to that card
+  // and one to the captain (just one if it's the captain's own card). Counters
+  // only go up when a glass lands. Shots that were already owed when this
+  // board opened (e.g. after resuming) show straight away.
   const seenWrong = useRef(new Set(wrong));
   const [flights, setFlights] = useState<Flight[]>([]);
-  const [landed, setLanded] = useState(wrong.length);
+  const [landed, setLanded] = useState<Record<string, number>>(() => roundShots(game));
   useEffect(() => {
     if (!layout) return;
     const fresh = wrong.filter((id) => !seenWrong.current.has(id));
@@ -51,22 +72,21 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
     fresh.forEach((id) => seenWrong.current.add(id));
     haptic('impact');
     if (!drinking) {
-      setLanded((n) => n + fresh.length);
+      setLanded(roundShots(game));
       return;
     }
-    setFlights((f) => [
-      ...f,
-      ...fresh.map((id) => {
-        const r = layout.slots[game.slots.indexOf(id)];
-        return { key: `${game.round}-${id}`, from: { x: r.x + r.w / 2, y: r.y + r.h / 2 } };
-      }),
-    ]);
+    const glasses: Flight[] = [];
+    for (const id of fresh) {
+      if (id !== lead.id) glasses.push({ key: `${game.round}-${id}-card`, target: id, delay: 0 });
+      glasses.push({ key: `${game.round}-${id}-captain`, target: lead.id, delay: id === lead.id ? 0 : 180 });
+    }
+    setFlights((f) => [...f, ...glasses]);
   }, [wrong.join(','), layout]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Where the captain's counter sits: their card's top-right corner.
-  const captainSlot = layout ? layout.slots[game.slots.indexOf(lead.id)] : undefined;
+  // Shot counters sit on each card's top-right corner; glasses fly in from the top centre.
+  const slotOf = (id: string) => (layout ? layout.slots[game.slots.indexOf(id)] : undefined);
   const corner = (r: Rect) => ({ x: r.x + r.w - 6, y: r.y + 6 });
-  const captainWrong = wrong.includes(lead.id);
+  const launch = layout ? { x: layout.scaleBar.w / 2, y: -20 } : { x: 0, y: 0 };
 
   const onDrop = (playerId: string, slot: number, cx: number, cy: number): boolean => {
     if (!layout || !ranking) return false;
@@ -102,7 +122,7 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
 
           {!ranking && (
             <View style={[styles.revealInfo, rectStyle(layout.trayArea)]}>
-              <Text style={styles.revealTitle}>Tap each card to reveal</Text>
+              <Text style={styles.revealTitle}>{next ? 'Tap the glowing card' : 'All revealed'}</Text>
               <Text style={styles.revealCount}>
                 {game.revealed.length} of {count} revealed
               </Text>
@@ -114,6 +134,9 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
           ))}
 
           <MiniScale rect={layout.scaleBar} low={prompt.low} high={prompt.high} />
+
+          {/* Cards flip left to right: the next one gets a pulsing outline. */}
+          {next && slotOf(next) && <NextOutline rect={slotOf(next)!} />}
 
           {game.players.map((player) => {
             const slot = game.slots.indexOf(player.id);
@@ -133,7 +156,7 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
                 hoverSlot={hoverSlot}
                 onDrop={onDrop}
                 onPress={
-                  !ranking && !faceUp
+                  player.id === next
                     ? () => {
                         haptic('impact');
                         // Right or wrong decides the sound: check before revealing.
@@ -147,33 +170,32 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
             );
           })}
 
-          {/* Drinking mode: 1 shot on each wrong card (except the captain's, which shows their total). */}
+          {/* Drinking mode: shot counters (1 on each wrong card, the captain's tally on theirs). */}
           {drinking &&
             !ranking &&
-            wrong
-              .filter((id) => id !== lead.id)
-              .map((id) => {
-                const r = layout.slots[game.slots.indexOf(id)];
-                return <ShotBadge key={`shot-${id}`} {...corner(r)} count={1} />;
-              })}
-          {drinking && !ranking && captainSlot && (captainWrong || landed > 0) && (
-            <ShotBadge {...corner(captainSlot)} count={(captainWrong ? 1 : 0) + Math.min(landed, wrong.length)} />
-          )}
+            Object.entries(landed).map(([id, n]) => {
+              const r = slotOf(id);
+              return r && n > 0 ? <ShotBadge key={`shot-${id}`} {...corner(r)} count={n} /> : null;
+            })}
           {drinking &&
-            captainSlot &&
-            flights.map((f) => (
-              <FlyingShot
-                key={f.key}
-                from={f.from}
-                to={corner(captainSlot)}
-                onLand={() => {
-                  setFlights((all) => all.filter((x) => x.key !== f.key));
-                  setLanded((n) => n + 1);
-                  haptic('success');
-                  playSound('shot');
-                }}
-              />
-            ))}
+            flights.map((f) => {
+              const r = slotOf(f.target);
+              if (!r) return null;
+              return (
+                <FlyingShot
+                  key={f.key}
+                  from={launch}
+                  to={corner(r)}
+                  delay={f.delay}
+                  onLand={() => {
+                    setFlights((all) => all.filter((x) => x.key !== f.key));
+                    setLanded((m) => ({ ...m, [f.target]: (m[f.target] ?? 0) + 1 }));
+                    haptic('success');
+                    playSound('shot');
+                  }}
+                />
+              );
+            })}
         </>
       )}
     </View>
@@ -230,6 +252,26 @@ const SLOT_OFF_BORDER = colors.line;
 const SLOT_ON_FILL = `${colors.electric}2E`;
 const SLOT_OFF_FILL = colors.slot;
 
+/** A softly pulsing outline around the next card to flip. */
+function NextOutline({ rect }: { rect: Rect }) {
+  const pulse = useSharedValue(0);
+  useEffect(() => {
+    pulse.value = withRepeat(withSequence(withTiming(1, { duration: 650 }), withTiming(0, { duration: 650 })), -1);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const style = useAnimatedStyle(() => ({ opacity: 0.45 + 0.55 * pulse.value, transform: [{ scale: 1 + 0.03 * pulse.value }] }));
+  const pad = 6;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.nextOutline,
+        { left: rect.x - pad, top: rect.y - pad, width: rect.w + 2 * pad, height: rect.h + 2 * pad },
+        style,
+      ]}
+    />
+  );
+}
+
 function SlotOutline({ index, rect, hoverSlot }: { index: number; rect: Rect; hoverSlot: SharedValue<number> }) {
   const lit = useAnimatedStyle(() => ({
     borderColor: hoverSlot.value === index ? SLOT_ON_BORDER : SLOT_OFF_BORDER,
@@ -274,6 +316,14 @@ const styles = StyleSheet.create({
   revealTitle: { fontFamily: fonts.display, fontSize: 22, lineHeight: 26, color: colors.ink },
   revealCount: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
   slot: { borderRadius: 14, borderWidth: 2, borderStyle: 'dashed' },
+  nextOutline: {
+    position: 'absolute',
+    zIndex: 5,
+    borderRadius: 18,
+    borderWidth: 3,
+    borderColor: colors.ice,
+    boxShadow: glow(colors.ice, 18, '99'),
+  },
   slotNumber: { position: 'absolute', left: 8, top: 5, fontFamily: fonts.bodySemi, fontSize: 11, color: colors.muted },
   scale: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   scaleLabel: {

@@ -152,8 +152,8 @@ export function roundReducer(game: PhoneGame | null, action: RoundAction): Phone
     }
 
     case 'reveal': {
-      if (game.phase !== 'reveal' || !isPlayer(game, action.playerId)) return game;
-      if (game.revealed.includes(action.playerId)) return game;
+      // Left to right only: just the next card in slot order can be flipped.
+      if (game.phase !== 'reveal' || game.slots[game.revealed.length] !== action.playerId) return game;
       return { ...game, revealed: [...game.revealed, action.playerId] };
     }
 
@@ -246,39 +246,36 @@ export function slotRows(count: number): number[] {
   return [Math.ceil(count / 2), Math.floor(count / 2)];
 }
 
+/** The player whose card is next to flip: cards are revealed left to right, one at a time. */
+export function nextToReveal(game: PhoneGame): string | undefined {
+  if (game.phase !== 'reveal') return undefined;
+  return game.slots[game.revealed.length] ?? undefined;
+}
+
 /**
- * Which revealed cards are wrong, in the order they were marked.
- *
- * Cards are judged in the order they were flipped (which can be any order):
- * a newly flipped card is wrong if it's out of order with any earlier-flipped
- * card that isn't itself wrong. Once wrong, a card stays wrong and is ignored
- * for every later comparison.
+ * Which revealed cards are wrong. Cards are flipped left to right, and a card
+ * is wrong if its number is lower than the card flipped just before it.
  */
 export function wrongCards(game: PhoneGame): string[] {
-  const kept: { slot: number; n: number }[] = [];
   const wrong: string[] = [];
-  for (const id of game.revealed) {
-    const slot = game.slots.indexOf(id);
-    const n = game.numbers[id];
-    const outOfOrder = kept.some((k) => (k.slot < slot && k.n > n) || (k.slot > slot && k.n < n));
-    if (outOfOrder) wrong.push(id);
-    else kept.push({ slot, n });
+  for (let i = 1; i < game.revealed.length; i++) {
+    const id = game.slots[i];
+    if (id && game.numbers[id] < game.numbers[game.slots[i - 1] as string]) wrong.push(id);
   }
   return wrong;
 }
 
 /**
  * Drinking mode: shots owed this round, per player id.
- * Each wrong card's player drinks 1, and the captain drinks 1 for every wrong card
- * (so a captain whose own card is wrong drinks for both).
+ * Each wrong card's player drinks 1, and the captain drinks 1 per wrong card.
+ * If the captain's own card is wrong, that counts once, not twice.
  */
 export function roundShots(game: PhoneGame): Record<string, number> {
-  const shots: Record<string, number> = {};
   const wrong = wrongCards(game);
-  for (const id of wrong) shots[id] = (shots[id] ?? 0) + 1;
-  if (wrong.length > 0) {
-    const cap = captain(game).id;
-    shots[cap] = (shots[cap] ?? 0) + wrong.length;
-  }
+  if (wrong.length === 0) return {};
+  const cap = captain(game).id;
+  const shots: Record<string, number> = {};
+  for (const id of wrong) if (id !== cap) shots[id] = 1;
+  shots[cap] = wrong.length;
   return shots;
 }

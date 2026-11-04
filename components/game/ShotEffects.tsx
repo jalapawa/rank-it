@@ -5,6 +5,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSequence,
+  withDelay,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -34,19 +35,27 @@ const BADGE = 34;
 const GLASS = 30;
 
 /**
- * A big shot glass that appears over a wrong card, then flies to the
- * captain's card and shrinks into their counter. Calls onLand when it arrives.
+ * A big shot glass that pops up at `from`, then flies to `to` (a card's
+ * corner) and shrinks into its counter. Calls onLand when it arrives.
  */
-export function FlyingShot(props: { from: { x: number; y: number }; to: { x: number; y: number }; onLand: () => void }) {
+export function FlyingShot(props: {
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+  delay?: number;
+  onLand: () => void;
+}) {
   const { from, to } = props;
   const t = useSharedValue(0);
 
   useEffect(() => {
-    t.value = withSequence(
-      withTiming(0.3, { duration: 240, easing: Easing.out(Easing.back(2)) }), // grow over the card
-      withTiming(1, { duration: 560, easing: Easing.inOut(Easing.cubic) }, (finished) => {
-        if (finished) scheduleOnRN(props.onLand);
-      }),
+    t.value = withDelay(
+      props.delay ?? 0,
+      withSequence(
+        withTiming(0.3, { duration: 240, easing: Easing.out(Easing.back(2)) }), // pop up big
+        withTiming(1, { duration: 620, easing: Easing.inOut(Easing.cubic) }, (finished) => {
+          if (finished) scheduleOnRN(props.onLand);
+        }),
+      ),
     );
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
