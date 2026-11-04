@@ -9,7 +9,7 @@ import { usePhoneGame } from '../../store/phoneGame';
 import { colors, fonts, glow, scaleGradient, scaleStops } from '../../theme';
 import { useHaptic } from '../haptics';
 import { BoardCard } from './BoardCard';
-import { boardLayout, inRect, slotAt, slotSpot, type Rect } from './boardLayout';
+import { boardLayout, inRect, slotSpot, type Rect } from './boardLayout';
 
 /** The ranking board, used both while ranking and after lock-in for the reveal. */
 export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt }) {
@@ -17,21 +17,16 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
   const hoverSlot = useSharedValue(-1);
   const place = usePhoneGame((s) => s.place);
   const unplace = usePhoneGame((s) => s.unplace);
-  const lockIn = usePhoneGame((s) => s.lockIn);
   const reveal = usePhoneGame((s) => s.reveal);
-  const nextRound = usePhoneGame((s) => s.nextRound);
   const haptic = useHaptic();
 
   const count = game.players.length;
   const layout = useMemo(() => (size ? boardLayout(size.w, size.h, count) : null), [size, count]);
   const ranking = game.phase === 'rank';
   const tray = trayPlayers(game);
-  const left = tray.length;
-  const ready = allPlaced(game);
 
-  const onDrop = (playerId: string, cx: number, cy: number): boolean => {
+  const onDrop = (playerId: string, slot: number, cx: number, cy: number): boolean => {
     if (!layout || !ranking) return false;
-    const slot = slotAt(layout.slots, cx, cy);
     let changed = false;
     if (slot >= 0) changed = place(playerId, slot);
     else if (inRect(layout.panel, cx, cy)) changed = unplace(playerId);
@@ -40,13 +35,20 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
   };
 
   return (
-    <View style={styles.board} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+    <View
+      style={styles.board}
+      onLayout={(e) => {
+        const { width, height } = e.nativeEvent.layout;
+        // Ignore sub-pixel jitter so the layout (and every card) doesn't recompute for nothing.
+        if (!size || Math.abs(size.w - width) > 1 || Math.abs(size.h - height) > 1) setSize({ w: width, h: height });
+      }}
+    >
       {layout && (
         <>
           <View style={[styles.panel, rectStyle(layout.panel)]} />
           <View style={[styles.panelHeader, { left: layout.panel.x + 14, top: 14, width: layout.panel.w - 28 }]}>
             {ranking ? (
-              <Text style={styles.label}>{left > 0 ? `To place · ${left}` : 'All placed'}</Text>
+              <Text style={styles.label}>{tray.length > 0 ? `To place · ${tray.length}` : 'All placed'}</Text>
             ) : (
               <Text style={styles.lockedBadge}>Locked in</Text>
             )}
@@ -94,41 +96,48 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
               />
             );
           })}
-
-          {ranking ? (
-            <Pressable
-              disabled={!ready}
-              onPress={() => {
-                haptic('success');
-                lockIn();
-              }}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: !ready }}
-              style={({ pressed }) => [
-                styles.button,
-                rectStyle(layout.button),
-                ready ? styles.lockReady : styles.lockWaiting,
-                pressed && { opacity: 0.8 },
-              ]}
-            >
-              <Text style={[styles.buttonText, { color: ready ? colors.ink : colors.muted }]}>
-                {ready ? 'Lock in' : `Lock in · ${left} left`}
-              </Text>
-            </Pressable>
-          ) : (
-            <Pressable
-              onPress={nextRound}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.button, rectStyle(layout.button), styles.next, pressed && { opacity: 0.8 }]}
-            >
-              <Text style={[styles.buttonText, { color: colors.ink }]} numberOfLines={1}>
-                Next round · {nextCaptain(game).name}
-              </Text>
-            </Pressable>
-          )}
         </>
       )}
     </View>
+  );
+}
+
+/** Lock in (while ranking) or Next round (after lock-in). Lives in the banner row. */
+export function BoardButton({ game }: { game: PhoneGame }) {
+  const lockIn = usePhoneGame((s) => s.lockIn);
+  const nextRound = usePhoneGame((s) => s.nextRound);
+  const haptic = useHaptic();
+
+  if (game.phase === 'rank') {
+    const ready = allPlaced(game);
+    const left = trayPlayers(game).length;
+    return (
+      <Pressable
+        disabled={!ready}
+        onPress={() => {
+          haptic('success');
+          lockIn();
+        }}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !ready }}
+        style={({ pressed }) => [styles.button, ready ? styles.lockReady : styles.lockWaiting, pressed && { opacity: 0.8 }]}
+      >
+        <Text style={[styles.buttonText, { color: ready ? colors.ink : colors.muted }]}>
+          {ready ? 'Lock in' : `Lock in · ${left} left`}
+        </Text>
+      </Pressable>
+    );
+  }
+  return (
+    <Pressable
+      onPress={nextRound}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.button, styles.next, pressed && { opacity: 0.8 }]}
+    >
+      <Text style={[styles.buttonText, { color: colors.ink }]} numberOfLines={1}>
+        Next · {nextCaptain(game).name}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -184,18 +193,25 @@ const styles = StyleSheet.create({
   revealCount: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
   slot: { borderRadius: 14, borderWidth: 2, borderStyle: 'dashed' },
   slotNumber: { position: 'absolute', left: 8, top: 5, fontFamily: fonts.bodySemi, fontSize: 11, color: colors.muted },
-  scale: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  scale: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   scaleLabel: {
-    maxWidth: '38%',
+    maxWidth: '35%',
     fontFamily: fonts.displayBold,
     fontSize: 11,
     letterSpacing: 0.5,
     textTransform: 'uppercase',
   },
   scaleBar: { flex: 1, height: 6, borderRadius: 3 },
-  button: { borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 2 },
-  lockReady: { backgroundColor: colors.red, borderColor: colors.red, boxShadow: glow(colors.red, 24, '80') },
+  button: {
+    width: 168,
+    height: 52,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+  },
+  lockReady: { backgroundColor: colors.red, borderColor: colors.red, boxShadow: glow(colors.red, 20, '73') },
   lockWaiting: { backgroundColor: colors.night, borderColor: colors.line },
-  next: { backgroundColor: colors.pink, borderColor: colors.pink, boxShadow: glow(colors.pink, 24, '80') },
-  buttonText: { fontFamily: fonts.display, fontSize: 17 },
+  next: { backgroundColor: colors.pink, borderColor: colors.pink, boxShadow: glow(colors.pink, 20, '73') },
+  buttonText: { fontFamily: fonts.display, fontSize: 17, paddingHorizontal: 10 },
 });

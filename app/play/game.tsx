@@ -3,7 +3,7 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { DealView } from '../../components/game/DealView';
 import { PickView } from '../../components/game/PickView';
-import { RankBoard } from '../../components/game/RankBoard';
+import { BoardButton, RankBoard } from '../../components/game/RankBoard';
 import { BackIcon } from '../../components/icons';
 import { IconButton, Screen } from '../../components/ui';
 import { promptsById } from '../../content/deck';
@@ -72,6 +72,7 @@ export default function Game() {
             {prompt.text}
           </Text>
         </View>
+        <BoardButton game={game} />
       </View>
       <RankBoard game={game} prompt={prompt} />
     </Screen>

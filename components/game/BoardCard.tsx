@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -25,86 +25,123 @@ interface Props {
   draggable: boolean;
   faceUp: boolean;
   slots: Rect[];
-  /** Shared with the slot outlines so the slot under a dragged card can light up. */
+  /** Shared with the slot outlines so the slot under a dragged card lights up. */
   hoverSlot: SharedValue<number>;
-  /** Returns true if the drop changed the board. */
-  onDrop: (playerId: string, cx: number, cy: number) => boolean;
+  /** `slot` is the slot that was lit when the card was let go (-1 for none). Returns true if the board changed. */
+  onDrop: (playerId: string, slot: number, cx: number, cy: number) => boolean;
   onPress?: () => void;
 }
 
 /**
  * One player's card on the ranking board.
- * The drag runs on the UI thread: the gesture writes x/y directly into shared
- * values, and JavaScript only hears about it once, on release.
+ *
+ * The drag runs on the UI thread, and UI-thread code only sees values that
+ * live in shared values. So everything the drag needs (card size, slot
+ * positions, whether dragging is allowed) is mirrored into shared values and
+ * kept current; nothing is captured once and left to go stale.
  */
 export function BoardCard(props: Props) {
   const { player, size, home, slots, hoverSlot } = props;
-  const { w, h } = size;
 
-  const homeX = useSharedValue(home.cx - w / 2);
-  const homeY = useSharedValue(home.cy - h / 2);
+  // Live mirrors of props for the UI thread.
+  const sizeSV = useSharedValue(size);
+  const slotsSV = useSharedValue(slots);
+  const enabledSV = useSharedValue(props.draggable);
+
+  const homeX = useSharedValue(home.cx - size.w / 2);
+  const homeY = useSharedValue(home.cy - size.h / 2);
   const homeScale = useSharedValue(home.scale);
-  const x = useSharedValue(home.cx - w / 2);
-  const y = useSharedValue(home.cy - h / 2);
+  const x = useSharedValue(home.cx - size.w / 2);
+  const y = useSharedValue(home.cy - size.h / 2);
   const scale = useSharedValue(home.scale);
   const startX = useSharedValue(0);
   const startY = useSharedValue(0);
-  const lifted = useSharedValue(0);
+  const dragging = useSharedValue(0);
   const flip = useSharedValue(props.faceUp ? 1 : 0);
 
-  // When the game state gives this card a new home, glide there.
   useEffect(() => {
-    homeX.value = home.cx - w / 2;
-    homeY.value = home.cy - h / 2;
-    homeScale.value = home.scale;
-    if (!lifted.value) {
-      x.value = withSpring(homeX.value, SPRING);
-      y.value = withSpring(homeY.value, SPRING);
-      scale.value = withSpring(homeScale.value, SPRING);
-    }
-  }, [home.cx, home.cy, home.scale, w, h]); // eslint-disable-line react-hooks/exhaustive-deps
+    sizeSV.value = size;
+    slotsSV.value = slots;
+    enabledSV.value = props.draggable;
+  }, [size, slots, props.draggable]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    flip.value = withTiming(props.faceUp ? 1 : 0, { duration: 420 });
-  }, [props.faceUp]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const settle = () => {
+  const settle = useCallback(() => {
     x.value = withSpring(homeX.value, SPRING);
     y.value = withSpring(homeY.value, SPRING);
     scale.value = withSpring(homeScale.value, SPRING);
-  };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Runs on the JS thread after release: ask the game whether the drop counts.
-  const handleDrop = (cx: number, cy: number) => {
-    const changed = props.onDrop(player.id, cx, cy);
-    if (!changed) settle(); // nothing changed: fly back home
+  // Whenever the game gives this card a new home, glide there.
+  useEffect(() => {
+    homeX.value = home.cx - size.w / 2;
+    homeY.value = home.cy - size.h / 2;
+    homeScale.value = home.scale;
+    settle();
+  }, [home.cx, home.cy, home.scale, size.w, size.h, settle]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    flip.value = withTiming(props.faceUp ? 1 : 0, { duration: 380 });
+  }, [props.faceUp]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Always call the newest onDrop, never one captured in an earlier render.
+  const onDropRef = useRef(props.onDrop);
+  onDropRef.current = props.onDrop;
+
+  // Back on the JS thread after release: let the game decide.
+  const handleDrop = useCallback(
+    (slot: number, cx: number, cy: number) => {
+      const changed = onDropRef.current(player.id, slot, cx, cy);
+      if (!changed) settle(); // nothing changed: fly back home
+      // Safety net: once React has applied the new state, make sure the card
+      // sits exactly where the game says it is.
+      setTimeout(() => {
+        if (!dragging.value) settle(); // unless the card has been picked up again
+      }, 150);
+    },
+    [player.id, settle], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  const finish = () => {
+    'worklet';
+    dragging.value = 0;
+    const s = sizeSV.value;
+    const cx = x.value + s.w / 2;
+    const cy = y.value + s.h / 2;
+    // The same calculation as the highlight, so what lights up is where it goes.
+    const slot = slotAt(slotsSV.value, cx, cy);
+    hoverSlot.value = -1;
+    scheduleOnRN(handleDrop, slot, cx, cy);
   };
 
   const pan = usePanGesture({
-    enabled: props.draggable,
+    enabled: enabledSV,
     onActivate: () => {
       'worklet';
+      dragging.value = 1;
       startX.value = x.value;
       startY.value = y.value;
-      lifted.value = 1;
       scale.value = withSpring(1.08, SPRING);
     },
     onUpdate: (e) => {
       'worklet';
       x.value = startX.value + e.translationX;
       y.value = startY.value + e.translationY;
-      hoverSlot.value = slotAt(slots, x.value + w / 2, y.value + h / 2);
+      const s = sizeSV.value;
+      hoverSlot.value = slotAt(slotsSV.value, x.value + s.w / 2, y.value + s.h / 2);
     },
     onDeactivate: () => {
       'worklet';
-      lifted.value = 0;
-      hoverSlot.value = -1;
-      scheduleOnRN(handleDrop, x.value + w / 2, y.value + h / 2);
+      if (dragging.value) finish();
+    },
+    // Called however the gesture ends (also if it's cancelled), so a card can never stay "lifted".
+    onFinalize: () => {
+      'worklet';
+      if (dragging.value) finish();
     },
   });
 
   const cardStyle = useAnimatedStyle(() => ({
-    zIndex: lifted.value ? 100 : 1,
+    zIndex: dragging.value ? 100 : 1,
     transform: [
       { translateX: x.value },
       { translateY: y.value },
@@ -120,12 +157,12 @@ export function BoardCard(props: Props) {
 
   return (
     <GestureDetector gesture={pan}>
-      <Animated.View style={[styles.card, { width: w, height: h }, cardStyle]}>
+      <Animated.View style={[styles.card, { width: size.w, height: size.h }, cardStyle]}>
         <Animated.View
           style={[
             styles.side,
             styles.back,
-            { borderColor: player.color, boxShadow: glow(player.color, 14, '55') },
+            { borderColor: player.color, boxShadow: glow(player.color, 10, '4D') },
             backStyle,
           ]}
         >
@@ -135,7 +172,7 @@ export function BoardCard(props: Props) {
           <Text style={[styles.question, { color: player.color }]}>?</Text>
         </Animated.View>
         <Animated.View
-          style={[styles.side, styles.face, { borderColor: numberColor, boxShadow: glow(numberColor, 16, '88') }, faceStyle]}
+          style={[styles.side, styles.face, { borderColor: numberColor, boxShadow: glow(numberColor, 6, '40') }, faceStyle]}
         >
           <Text style={[styles.number, { color: numberColor }]}>{props.number}</Text>
           <Text style={styles.faceName} numberOfLines={1}>

@@ -8,11 +8,12 @@ import { colors, fonts, glow } from '../../theme';
 import { useHaptic } from '../haptics';
 
 /**
- * Pass-the-phone screen. Remounted for every player (see the `key` in the
- * game screen), so "holding" and "has seen" reset each time.
+ * Pass-the-phone screen. Tap the circle to show the number, tap again to hide it.
+ * Remounted for every player (see the `key` in the game screen), so it always
+ * starts hidden for the next person.
  */
 export function DealView({ game, header }: { game: PhoneGame; header: ReactNode }) {
-  const [holding, setHolding] = useState(false);
+  const [shown, setShown] = useState(false);
   const [seen, setSeen] = useState(false);
   const dealNext = usePhoneGame((s) => s.dealNext);
   const haptic = useHaptic();
@@ -35,7 +36,7 @@ export function DealView({ game, header }: { game: PhoneGame; header: ReactNode 
         <Text style={[styles.name, { color: player.color, textShadowColor: `${player.color}99` }]} numberOfLines={1}>
           {player.name}
         </Text>
-        <Text style={styles.note}>Everyone else, look away. Hold the circle to see your number; let go and it hides.</Text>
+        <Text style={styles.note}>Everyone else, look away. Tap the circle to see your number, tap again to hide it.</Text>
         <View style={styles.dashes}>
           {game.dealOrder.map((id, i) => (
             <View
@@ -51,18 +52,17 @@ export function DealView({ game, header }: { game: PhoneGame; header: ReactNode 
 
       <View style={styles.right}>
         <Pressable
-          onPressIn={() => {
+          onPress={() => {
             haptic('impact');
-            setHolding(true);
+            setShown(!shown);
             setSeen(true);
           }}
-          onPressOut={() => setHolding(false)}
           accessibilityRole="button"
-          accessibilityLabel="Hold to see your number"
-          style={[styles.hold, { borderColor: player.color, boxShadow: `${glow(player.color, 40, '73')}` }]}
+          accessibilityLabel={shown ? `Your number is ${number}. Tap to hide` : 'Tap to see your number'}
+          style={[styles.hold, { borderColor: player.color, boxShadow: glow(player.color, 28, '59') }]}
         >
-          {holding ? (
-            <Text style={[styles.number, { color: player.color, textShadowColor: player.color }]}>{number}</Text>
+          {shown ? (
+            <Text style={[styles.number, { color: player.color }]}>{number}</Text>
           ) : (
             <>
               <Svg width={54} height={54} viewBox="0 0 24 24">
@@ -75,14 +75,14 @@ export function DealView({ game, header }: { game: PhoneGame; header: ReactNode 
                 />
                 <Circle cx={12} cy={12} r={3} stroke={player.color} strokeWidth={1.6} fill="none" />
               </Svg>
-              <Text style={styles.holdText}>Hold to see</Text>
+              <Text style={styles.holdText}>Tap to see</Text>
             </>
           )}
         </Pressable>
         <Pressable
           disabled={!seen}
           onPress={() => {
-            setHolding(false);
+            setShown(false); // hide before the phone moves on
             dealNext();
           }}
           accessibilityRole="button"
@@ -125,13 +125,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   holdText: { fontFamily: fonts.display, fontSize: 18, color: colors.ink },
-  number: {
-    fontFamily: fonts.displayBold,
-    fontSize: 104,
-    lineHeight: 112,
-    textShadowRadius: 26,
-    textShadowOffset: { width: 0, height: 0 },
-  },
+  number: { fontFamily: fonts.displayBold, fontSize: 104, lineHeight: 112 },
   next: {
     height: 50,
     paddingHorizontal: 24,
