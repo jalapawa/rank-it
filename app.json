@@ -26,7 +26,7 @@
       "expo-router",
       "expo-status-bar",
       "expo-font",
-      "expo-audio"
+      ["expo-audio", { "recordAudioAndroid": false }]
     ],
     "scheme": "rankit",
     "backgroundColor": "#0B0A16",
