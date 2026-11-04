@@ -158,7 +158,11 @@ export function BoardCard(props: Props) {
 const styles = StyleSheet.create({
   card: { position: 'absolute', left: 0, top: 0 },
   side: {
-    ...StyleSheet.absoluteFillObject,
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     borderRadius: 14,
     borderWidth: 2,
     alignItems: 'center',
