@@ -254,35 +254,40 @@ export function nextToReveal(game: PhoneGame): string | undefined {
 }
 
 /**
+ * Where each card truly belongs: its seat (0 = leftmost) if all the cards on
+ * the board were sorted by number. Uses every number, including cards that are
+ * still face down, since the app dealt them and knows them.
+ */
+export function correctSeats(game: PhoneGame): Record<string, number> {
+  const placed = game.slots.filter((id): id is string => id !== null);
+  const sorted = [...placed].sort((a, b) => game.numbers[a] - game.numbers[b]);
+  const seats: Record<string, number> = {};
+  sorted.forEach((id, seat) => {
+    seats[id] = seat;
+  });
+  return seats;
+}
+
+/**
  * Which revealed cards are wrong, in the order they were marked.
  *
  * Cards are flipped left to right. Whenever a card comes out lower than the
- * card before it, the order is broken, and the blame goes to the bigger outlier:
- *   - the drop from the previous card to this one, versus
- *   - the step from the card before that to the previous card.
- * If the drop is bigger (or equal), this card is wrong; if the step is bigger,
- * the previous card is wrong (it's marked now, after the fact).
- * E.g. 4, 5, 2: the drop 5→2 (3) beats the step 4→5 (1), so 2 is wrong.
- *      2, 9, 5: the step 2→9 (7) beats the drop 9→5 (4), so 9 is wrong.
- * The second card has nothing before the previous one to compare with, so if
- * it's lower than the first, the second card is wrong.
+ * card before it, the order is broken, and the blame goes to whichever of the
+ * two sits further from where it truly belongs (see correctSeats). On a tie,
+ * the newly flipped card is wrong. So the previous card can turn wrong after
+ * the fact, when the next one is flipped.
+ * E.g. 2, 9, 5, 7 sorted is 2, 5, 7, 9: when 5 is flipped (lower than 9),
+ * 9 is two seats from home and 5 only one, so 9 is wrong.
  */
 export function wrongCards(game: PhoneGame): string[] {
+  const seats = correctSeats(game);
   const wrong: string[] = [];
-  const num = (i: number) => game.numbers[game.slots[i] as string];
-  const mark = (i: number) => {
-    const id = game.slots[i];
-    if (id && !wrong.includes(id)) wrong.push(id);
-  };
+  const idAt = (i: number) => game.slots[i] as string;
+  const offBy = (i: number) => Math.abs(i - seats[idAt(i)]);
   for (let i = 1; i < game.revealed.length; i++) {
-    if (num(i) >= num(i - 1)) continue; // still in order
-    if (i === 1) {
-      mark(i);
-      continue;
-    }
-    const drop = num(i - 1) - num(i);
-    const step = Math.abs(num(i - 1) - num(i - 2));
-    mark(drop >= step ? i : i - 1);
+    if (game.numbers[idAt(i)] >= game.numbers[idAt(i - 1)]) continue; // still in order
+    const blamed = offBy(i) >= offBy(i - 1) ? i : i - 1;
+    if (!wrong.includes(idAt(blamed))) wrong.push(idAt(blamed));
   }
   return wrong;
 }

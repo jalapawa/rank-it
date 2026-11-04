@@ -8,6 +8,7 @@ import {
   allPlaced,
   captain,
   nextCaptain,
+  correctSeats,
   nextToReveal,
   roundShots,
   wrongCards,
@@ -264,28 +265,33 @@ describe('wrong cards (revealed left to right)', () => {
   it('marks nothing when every card is higher than the one before', () => {
     assert.deepEqual(wrongCards(board([2, 4, 7, 9], 4)), []);
   });
-  it('blames the new card when its drop is the bigger outlier', () => {
-    // 4, 5, 2: drop 5→2 (3) beats step 4→5 (1)
-    assert.deepEqual(wrongCards(board([4, 5, 2, 9], 3)), ['p2']);
+  it('knows where each card truly belongs', () => {
+    // 2, 9, 5, 7 sorted is 2, 5, 7, 9
+    assert.deepEqual(correctSeats(board([2, 9, 5, 7], 0)), { p0: 0, p2: 1, p3: 2, p1: 3 });
   });
-  it('blames the previous card when the step up to it was the bigger outlier', () => {
-    // 2, 9, 5: step 2→9 (7) beats drop 9→5 (4), so 9 is wrong; 7 after 5 is fine
+  it('blames whichever of the two cards is further from its true seat', () => {
+    // 4, 5, 2, 9: 2 belongs in seat 0 (2 off), 5 in seat 2 (1 off) → 2 is wrong
+    assert.deepEqual(wrongCards(board([4, 5, 2, 9], 4)), ['p2']);
+    // 2, 9, 5, 7: 9 belongs in seat 3 (2 off), 5 in seat 1 (1 off) → 9 is wrong
     assert.deepEqual(wrongCards(board([2, 9, 5, 7], 4)), ['p1']);
+    // 9, 2, 5, 7: 9 belongs at the end (3 off), 2 at the start (1 off) → 9 is wrong
+    assert.deepEqual(wrongCards(board([9, 2, 5, 7], 4)), ['p0']);
   });
-  it('blames the second card if it is lower than the first', () => {
-    assert.deepEqual(wrongCards(board([9, 2, 5, 7], 4)), ['p1']);
+  it('blames the newly flipped card on a tie', () => {
+    // 1, 3, 2, 4: 3 and 2 are swapped neighbours, both 1 seat off → the 2 (flipped second)
+    assert.deepEqual(wrongCards(board([1, 3, 2, 4], 4)), ['p2']);
   });
-  it('blames the new card on a tie', () => {
-    // 4, 3, 2, 1: every drop equals the step before it
-    assert.deepEqual(wrongCards(board([4, 3, 2, 1], 4)), ['p1', 'p2', 'p3']);
+  it('can mark several cards across the row', () => {
+    // 4, 3, 2, 1 sorted is 1, 2, 3, 4
+    assert.deepEqual(wrongCards(board([4, 3, 2, 1], 4)), ['p0', 'p2', 'p3']);
   });
   it('only judges cards that have been revealed (a card can turn wrong later)', () => {
     assert.deepEqual(wrongCards(board([2, 9, 5, 7], 2)), []); // 9 looks fine for now…
-    assert.deepEqual(wrongCards(board([2, 9, 5, 7], 3)), ['p1']); // …until 5 shows it was too high
+    assert.deepEqual(wrongCards(board([2, 9, 5, 7], 3)), ['p1']); // …until 5 shows it's out of place
   });
   it('gives each wrong player 1 shot and the captain 1 per wrong card, own card counted once', () => {
     assert.deepEqual(roundShots(board([2, 9, 5, 7], 4)), { p1: 1, p0: 1 });
-    assert.deepEqual(roundShots(board([4, 3, 2, 1], 4)), { p1: 1, p2: 1, p3: 1, p0: 3 });
+    assert.deepEqual(roundShots(board([4, 3, 2, 1], 4)), { p2: 1, p3: 1, p0: 3 }); // captain p0 wrong too: counted once
     assert.deepEqual(roundShots(board([2, 4, 7, 9], 4)), {});
   });
 });

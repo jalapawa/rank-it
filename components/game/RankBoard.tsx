@@ -13,6 +13,7 @@ import Animated, {
 import {
   allPlaced,
   captain,
+  correctSeats,
   nextCaptain,
   nextToReveal,
   roundShots,
@@ -57,6 +58,9 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
   const lead = captain(game);
 
   const next = nextToReveal(game);
+  // Once every card is up, wrong cards show the seat they belonged in.
+  const allRevealed = game.phase === 'reveal' && !next;
+  const seats = allRevealed ? correctSeats(game) : {};
 
   // Drinking mode: for each newly wrong card, one glass flies in to that card
   // and one to the captain (just one if it's the captain's own card). Counters
@@ -145,6 +149,7 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
             return (
               <BoardCard
                 wrong={wrong.includes(player.id)}
+                belongsIn={allRevealed && wrong.includes(player.id) ? seats[player.id] + 1 : undefined}
                 key={player.id}
                 player={player}
                 number={game.numbers[player.id]}
