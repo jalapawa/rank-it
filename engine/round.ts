@@ -254,14 +254,35 @@ export function nextToReveal(game: PhoneGame): string | undefined {
 }
 
 /**
- * Which revealed cards are wrong. Cards are flipped left to right, and a card
- * is wrong if its number is lower than the card flipped just before it.
+ * Which revealed cards are wrong, in the order they were marked.
+ *
+ * Cards are flipped left to right. Whenever a card comes out lower than the
+ * card before it, the order is broken, and the blame goes to the bigger outlier:
+ *   - the drop from the previous card to this one, versus
+ *   - the step from the card before that to the previous card.
+ * If the drop is bigger (or equal), this card is wrong; if the step is bigger,
+ * the previous card is wrong (it's marked now, after the fact).
+ * E.g. 4, 5, 2: the drop 5→2 (3) beats the step 4→5 (1), so 2 is wrong.
+ *      2, 9, 5: the step 2→9 (7) beats the drop 9→5 (4), so 9 is wrong.
+ * The second card has nothing before the previous one to compare with, so if
+ * it's lower than the first, the second card is wrong.
  */
 export function wrongCards(game: PhoneGame): string[] {
   const wrong: string[] = [];
-  for (let i = 1; i < game.revealed.length; i++) {
+  const num = (i: number) => game.numbers[game.slots[i] as string];
+  const mark = (i: number) => {
     const id = game.slots[i];
-    if (id && game.numbers[id] < game.numbers[game.slots[i - 1] as string]) wrong.push(id);
+    if (id && !wrong.includes(id)) wrong.push(id);
+  };
+  for (let i = 1; i < game.revealed.length; i++) {
+    if (num(i) >= num(i - 1)) continue; // still in order
+    if (i === 1) {
+      mark(i);
+      continue;
+    }
+    const drop = num(i - 1) - num(i);
+    const step = Math.abs(num(i - 1) - num(i - 2));
+    mark(drop >= step ? i : i - 1);
   }
   return wrong;
 }

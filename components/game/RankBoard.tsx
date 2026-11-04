@@ -159,9 +159,9 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
                   player.id === next
                     ? () => {
                         haptic('impact');
-                        // Right or wrong decides the sound: check before revealing.
-                        const turnsWrong = wrongCards({ ...game, revealed: [...game.revealed, player.id] }).includes(player.id);
-                        playSound(turnsWrong ? 'wrong' : 'reveal');
+                        // Buzzer if this flip marks any card wrong (this one or the one before).
+                        const after = wrongCards({ ...game, revealed: [...game.revealed, player.id] });
+                        playSound(after.length > wrong.length ? 'wrong' : 'reveal');
                         reveal(player.id);
                       }
                     : undefined

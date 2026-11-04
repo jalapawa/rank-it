@@ -264,17 +264,27 @@ describe('wrong cards (revealed left to right)', () => {
   it('marks nothing when every card is higher than the one before', () => {
     assert.deepEqual(wrongCards(board([2, 4, 7, 9], 4)), []);
   });
-  it('marks a card lower than the card revealed just before it', () => {
-    assert.deepEqual(wrongCards(board([2, 8, 5, 9], 4)), ['p2']); // 5 < 8; 9 > 5 is fine
-    assert.deepEqual(wrongCards(board([9, 2, 5, 7], 4)), ['p1']); // only 2 < 9
+  it('blames the new card when its drop is the bigger outlier', () => {
+    // 4, 5, 2: drop 5→2 (3) beats step 4→5 (1)
+    assert.deepEqual(wrongCards(board([4, 5, 2, 9], 3)), ['p2']);
+  });
+  it('blames the previous card when the step up to it was the bigger outlier', () => {
+    // 2, 9, 5: step 2→9 (7) beats drop 9→5 (4), so 9 is wrong; 7 after 5 is fine
+    assert.deepEqual(wrongCards(board([2, 9, 5, 7], 4)), ['p1']);
+  });
+  it('blames the second card if it is lower than the first', () => {
+    assert.deepEqual(wrongCards(board([9, 2, 5, 7], 4)), ['p1']);
+  });
+  it('blames the new card on a tie', () => {
+    // 4, 3, 2, 1: every drop equals the step before it
     assert.deepEqual(wrongCards(board([4, 3, 2, 1], 4)), ['p1', 'p2', 'p3']);
   });
-  it('only judges cards that have been revealed', () => {
-    assert.deepEqual(wrongCards(board([2, 8, 5, 9], 2)), []);
-    assert.deepEqual(wrongCards(board([2, 8, 5, 9], 3)), ['p2']);
+  it('only judges cards that have been revealed (a card can turn wrong later)', () => {
+    assert.deepEqual(wrongCards(board([2, 9, 5, 7], 2)), []); // 9 looks fine for now…
+    assert.deepEqual(wrongCards(board([2, 9, 5, 7], 3)), ['p1']); // …until 5 shows it was too high
   });
   it('gives each wrong player 1 shot and the captain 1 per wrong card, own card counted once', () => {
-    assert.deepEqual(roundShots(board([2, 8, 5, 9], 4)), { p2: 1, p0: 1 });
+    assert.deepEqual(roundShots(board([2, 9, 5, 7], 4)), { p1: 1, p0: 1 });
     assert.deepEqual(roundShots(board([4, 3, 2, 1], 4)), { p1: 1, p2: 1, p3: 1, p0: 3 });
     assert.deepEqual(roundShots(board([2, 4, 7, 9], 4)), {});
   });
