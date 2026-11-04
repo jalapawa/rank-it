@@ -1,5 +1,6 @@
-// Sound effects. Each sound is loaded once into its own player the first time
-// any sound plays, then reused: replaying is just "rewind and play".
+// Sound effects. Every sound is loaded into its own player once, at app start
+// (see preloadSounds in app/_layout.tsx), so it's ready the first time it's needed.
+// Replaying a sound is "rewind to 0, then play".
 
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 
@@ -19,26 +20,51 @@ const SOURCES = {
 
 export type SoundName = keyof typeof SOURCES;
 
-let players: Record<SoundName, AudioPlayer> | null = null;
+const players: Partial<Record<SoundName, AudioPlayer>> = {};
+let preloaded = false;
 
-function load(): Record<SoundName, AudioPlayer> {
-  if (players) return players;
+/** Loads every sound once. Safe to call more than once. */
+export function preloadSounds() {
+  if (preloaded) return;
+  preloaded = true;
   // Mix with other audio, so music someone is playing at the party keeps going.
-  void setAudioModeAsync({ interruptionMode: 'mixWithOthers', playsInSilentMode: false }).catch(() => {});
-  const loaded = {} as Record<SoundName, AudioPlayer>;
-  for (const name of Object.keys(SOURCES) as SoundName[]) loaded[name] = createAudioPlayer(SOURCES[name]);
-  players = loaded;
-  return loaded;
+  setAudioModeAsync({ interruptionMode: 'mixWithOthers', playsInSilentMode: true }).catch((e) =>
+    console.warn('[sound] audio mode failed', e),
+  );
+  for (const name of Object.keys(SOURCES) as SoundName[]) {
+    try {
+      const player = createAudioPlayer(SOURCES[name]);
+      player.volume = 1;
+      players[name] = player;
+    } catch (e) {
+      console.warn(`[sound] could not load ${name}`, e);
+    }
+  }
 }
 
 /** Plays a sound effect, unless sounds are switched off in Settings. */
 export function playSound(name: SoundName) {
   if (!useSettings.getState().sound) return;
+  preloadSounds();
+  const player = players[name];
+  if (!player) {
+    console.warn(`[sound] ${name} isn't loaded`);
+    return;
+  }
   try {
-    const player = load()[name];
-    void player.seekTo(0).catch(() => {});
-    player.play();
-  } catch {
-    // A sound failing to play should never break the game.
+    // Rewind first, then play once the rewind has happened; playing before the
+    // seek completes can be ignored on Android.
+    player
+      .seekTo(0)
+      .then(() => player.play())
+      .catch((e) => {
+        console.warn(`[sound] seek failed for ${name}, playing anyway`, e);
+        player.play();
+      });
+  } catch (e) {
+    console.warn(`[sound] could not play ${name}`, e);
   }
 }
+
+/** For debugging: true once the players exist. */
+export const soundsReady = () => preloaded && Object.keys(players).length === Object.keys(SOURCES).length;

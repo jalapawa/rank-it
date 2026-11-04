@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { BackIcon } from '../components/icons';
 import { IconButton, Screen, Toggle } from '../components/ui';
+import { playSound } from '../components/sounds';
 import { useSettings } from '../store/settings';
 import { colors, fonts } from '../theme';
 
@@ -31,7 +32,15 @@ export default function Settings() {
           <Toggle label="Acting prompts" value={includeActing} onChange={setIncludeActing} color={colors.pink} />
         </Row>
         <Row title="Sound effects" subtitle="Clicks, flips, buzzers and clinks">
-          <Toggle label="Sound effects" value={sound} onChange={setSound} color={colors.violet} />
+          <Toggle
+            label="Sound effects"
+            value={sound}
+            onChange={(on) => {
+              setSound(on);
+              if (on) playSound('chime'); // a quick test that sound works
+            }}
+            color={colors.violet}
+          />
         </Row>
         <Row title="Haptics" subtitle="A small buzz on taps">
           <Toggle label="Haptics" value={haptics} onChange={setHaptics} color={colors.electric} />

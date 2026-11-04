@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeInRight, FadeOut, FadeOutLeft } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { DealView } from '../../components/game/DealView';
 import { PickView } from '../../components/game/PickView';
@@ -52,19 +52,18 @@ export default function Game() {
     );
   }
 
-  // Each phase (and each player during dealing) gets its own key. When the key
-  // changes, the old view animates out and the new one animates in on top of it.
+  // Each phase gets its own key. When the key changes, the old view fades out
+  // and the new one fades in on top of it.
   let key: string;
   let content: ReactNode;
-  let entering = FadeIn.duration(260);
-  let exiting = FadeOut.duration(160);
+  const entering = FadeIn.duration(260);
+  const exiting = FadeOut.duration(160);
 
   if (game.phase === 'deal') {
-    key = `deal-${game.round}-${game.dealt}`;
-    // Passing the phone: the next player's screen slides in from the right.
-    entering = FadeInRight.duration(300);
-    exiting = FadeOutLeft.duration(200);
-    content = <DealView game={game} header={quitButton} />;
+    // One key per round, so passing the phone between players switches instantly
+    // (DealView still gets a fresh start per player through its own key).
+    key = `deal-${game.round}`;
+    content = <DealView key={`${game.round}-${game.dealt}`} game={game} header={quitButton} />;
   } else if (game.phase === 'pick') {
     key = `pick-${game.round}`;
     content = <PickView game={game} header={quitButton} />;
