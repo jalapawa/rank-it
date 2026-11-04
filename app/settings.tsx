@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { BackIcon } from '../components/icons';
 import { IconButton, Screen, Toggle } from '../components/ui';
+import { playSound } from '../components/sounds';
 import { useSettings } from '../store/settings';
 import { colors, fonts } from '../theme';
 
@@ -12,6 +13,8 @@ export default function Settings() {
   const setIncludeActing = useSettings((s) => s.setIncludeActing);
   const haptics = useSettings((s) => s.haptics);
   const setHaptics = useSettings((s) => s.setHaptics);
+  const sound = useSettings((s) => s.sound);
+  const setSound = useSettings((s) => s.setSound);
 
   return (
     <Screen style={styles.screen}>
@@ -27,6 +30,17 @@ export default function Settings() {
       <View style={styles.right}>
         <Row title="Acting prompts" subtitle="Off: only talk and finish-the-sentence prompts">
           <Toggle label="Acting prompts" value={includeActing} onChange={setIncludeActing} color={colors.pink} />
+        </Row>
+        <Row title="Sound effects" subtitle="Clicks, flips, buzzers and clinks">
+          <Toggle
+            label="Sound effects"
+            value={sound}
+            onChange={(on) => {
+              setSound(on);
+              if (on) playSound('chime'); // a quick test that sound works
+            }}
+            color={colors.violet}
+          />
         </Row>
         <Row title="Haptics" subtitle="A small buzz on taps">
           <Toggle label="Haptics" value={haptics} onChange={setHaptics} color={colors.electric} />

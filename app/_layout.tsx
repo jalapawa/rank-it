@@ -3,13 +3,20 @@ import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-goog
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { preloadSounds } from '../components/sounds';
 import { colors } from '../theme';
 
 // The root layout wraps every screen. Expo Router turns each file in app/ into a route.
 export default function RootLayout() {
+  // Load the sound effects up front, so the first one isn't lost while loading.
+  useEffect(() => {
+    preloadSounds();
+  }, []);
+
   const [fontsLoaded] = useFonts({
     Fredoka_500Medium,
     Fredoka_600SemiBold,

@@ -1,7 +1,10 @@
 import { router } from 'expo-router';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { DealView } from '../../components/game/DealView';
+import { LeaveGameModal } from '../../components/game/LeaveGameModal';
 import { PickView } from '../../components/game/PickView';
 import { BoardButton, RankBoard } from '../../components/game/RankBoard';
 import { BackIcon, PeopleIcon } from '../../components/icons';
@@ -16,18 +19,24 @@ export default function Game() {
   const game = usePhoneGame((s) => s.game);
   const quit = usePhoneGame((s) => s.quit);
 
-  const leave = () =>
-    Alert.alert('End this game?', 'Players stay saved for next time.', [
-      { text: 'Keep playing', style: 'cancel' },
-      {
-        text: 'End game',
-        style: 'destructive',
-        onPress: () => {
-          router.dismissTo('/');
-          quit();
-        },
-      },
-    ]);
+  const [leaving, setLeaving] = useState(false);
+  const leave = () => setLeaving(true);
+  const leaveModal = (
+    <LeaveGameModal
+      visible={leaving}
+      round={game?.round ?? 1}
+      onKeepPlaying={() => setLeaving(false)}
+      onPause={() => {
+        setLeaving(false);
+        router.dismissTo('/'); // the game stays saved; Home shows "Resume game"
+      }}
+      onEnd={() => {
+        setLeaving(false);
+        router.dismissTo('/');
+        quit();
+      }}
+    />
+  );
 
   // End game + edit players, shown at the top of every phase.
   const quitButton = (
@@ -50,44 +59,58 @@ export default function Game() {
     );
   }
 
+  // Each phase gets its own key. When the key changes, the old view fades out
+  // and the new one fades in on top of it.
+  let key: string;
+  let content: ReactNode;
+  const entering = FadeIn.duration(260);
+  const exiting = FadeOut.duration(160);
+
   if (game.phase === 'deal') {
-    return (
-      <Screen>
-        <DealView key={`${game.round}-${game.dealt}`} game={game} header={quitButton} />
-      </Screen>
+    // One key per round, so passing the phone between players switches instantly
+    // (DealView still gets a fresh start per player through its own key).
+    key = `deal-${game.round}`;
+    content = <DealView key={`${game.round}-${game.dealt}`} game={game} header={quitButton} />;
+  } else if (game.phase === 'pick') {
+    key = `pick-${game.round}`;
+    content = <PickView game={game} header={quitButton} />;
+  } else {
+    const prompt = game.promptId ? promptsById.get(game.promptId) : undefined;
+    if (!prompt) return null;
+    const locked = game.phase === 'reveal';
+    key = `board-${game.round}`; // ranking and reveal share one board, so lock-in doesn't remount it
+    content = (
+      <View style={styles.boardScreen}>
+        <View style={styles.bannerRow}>
+          {quitButton}
+          <View style={[styles.banner, locked && styles.bannerLocked]}>
+            <Text style={styles.bannerText} numberOfLines={2}>
+              {prompt.text}
+            </Text>
+          </View>
+          <BoardButton game={game} />
+        </View>
+        <RankBoard game={game} prompt={prompt} />
+      </View>
     );
   }
-
-  if (game.phase === 'pick') {
-    return (
-      <Screen>
-        <PickView game={game} header={quitButton} />
-      </Screen>
-    );
-  }
-
-  const prompt = game.promptId ? promptsById.get(game.promptId) : undefined;
-  if (!prompt) return null;
-  const locked = game.phase === 'reveal';
 
   return (
-    <Screen style={{ gap: 12 }}>
-      <View style={styles.bannerRow}>
-        {quitButton}
-        <View style={[styles.banner, locked && styles.bannerLocked]}>
-          <Text style={styles.bannerText} numberOfLines={2}>
-            {prompt.text}
-          </Text>
-        </View>
-        <BoardButton game={game} />
+    <Screen>
+      <View style={styles.stage}>
+        <Animated.View key={key} entering={entering} exiting={exiting} style={StyleSheet.absoluteFill}>
+          {content}
+        </Animated.View>
       </View>
-      <RankBoard game={game} prompt={prompt} />
+      {leaveModal}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
+  stage: { flex: 1 },
+  boardScreen: { flex: 1, gap: 12 },
   headerButtons: { flexDirection: 'row', gap: 8 },
   // Shown on the players button while edits are waiting for the next round.
   pendingDot: {

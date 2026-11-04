@@ -1,4 +1,6 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { deck } from '../content/deck';
 import { dealNumbers, PROMPT_CHOICES } from '../engine/deal';
@@ -29,7 +31,12 @@ interface PhoneGameStore {
 
 // Like the card-mode store: this is the only place with randomness.
 // It prepares shuffles and dealt numbers, then hands them to the pure reducer.
-export const usePhoneGame = create<PhoneGameStore>()((set, get) => {
+//
+// The game is plain data, so `persist` saves it to the phone after every
+// action. If the app gets closed mid-game, it comes back exactly where it was.
+export const usePhoneGame = create<PhoneGameStore>()(
+  persist(
+  (set, get) => {
   const dispatch = (action: RoundAction): boolean => {
     const before = get().game;
     const after = roundReducer(before, action);
@@ -53,12 +60,7 @@ export const usePhoneGame = create<PhoneGameStore>()((set, get) => {
         numbers: dealNumbers(players.map((p) => p.id)),
       });
     },
-    dealNext: () => {
-      const game = get().game;
-      const lastDeal = game && game.dealt + 1 >= game.players.length;
-      const refill = lastDeal && game.deck.length < PROMPT_CHOICES ? freshDeck() : undefined;
-      dispatch({ type: 'dealNext', refill });
-    },
+    dealNext: () => dispatch({ type: 'dealNext' }),
     pick: (promptId) => dispatch({ type: 'pick', promptId }),
     redraw: () => {
       const game = get().game;
@@ -74,9 +76,28 @@ export const usePhoneGame = create<PhoneGameStore>()((set, get) => {
     nextRound: () => {
       const game = get().game;
       if (!game) return;
-      // Deal for the list the next round will actually use (queued edits included).
-      dispatch({ type: 'nextRound', numbers: dealNumbers(upcomingPlayers(game).map((p) => p.id)) });
+      // Deal for the list the next round will actually use (queued edits included),
+      // and top the deck up if it's too low to offer the next 4 prompts.
+      dispatch({
+        type: 'nextRound',
+        numbers: dealNumbers(upcomingPlayers(game).map((p) => p.id)),
+        refill: game.deck.length < PROMPT_CHOICES ? freshDeck() : undefined,
+      });
     },
     quit: () => set({ game: null }),
   };
-});
+},
+    {
+      name: 'rankit-game',
+      // v2: rounds start with the pick, then dealing. Games saved in the old
+      // order are dropped rather than resumed half-way through the wrong flow.
+      version: 2,
+      migrate: (saved, version) => {
+        const s = saved as { game: PhoneGame | null; filter: DeckFilter | null };
+        return version < 2 ? { game: null, filter: s?.filter ?? null } : s;
+      },
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: (s) => ({ game: s.game, filter: s.filter }),
+    },
+  ),
+);

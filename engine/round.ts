@@ -1,7 +1,7 @@
 // Phone-only mode as a state machine.
 //
-//   deal ──(last player dealt)──▶ pick ──(captain picks)──▶ rank ──(lock in)──▶ reveal
-//    ▲                              ↺ redraw                                     │
+//   pick ──(captain picks)──▶ deal ──(last player dealt)──▶ rank ──(lock in)──▶ reveal
+//    ▲  ↺ redraw                                                                 │
 //    └───────────────────────────────(next round)─────────────────────────────────┘
 //
 // Player edits (add, remove, reorder) can happen any time, but are queued and
@@ -20,7 +20,7 @@ export interface Player {
   color: string;
 }
 
-export type Phase = 'deal' | 'pick' | 'rank' | 'reveal';
+export type Phase = 'pick' | 'deal' | 'rank' | 'reveal';
 
 export interface PhoneGame {
   players: Player[];
@@ -50,18 +50,18 @@ export interface PhoneGame {
 
 export type RoundAction =
   | { type: 'newGame'; players: Player[]; deck: string[]; numbers: Record<string, number> }
-  /** `refill` (a fresh shuffle) is only used if the deck runs too low to offer 4 prompts */
-  | { type: 'dealNext'; refill?: string[] }
   | { type: 'pick'; promptId: string }
-  /** Discard the 4 offered prompts (to the back of the deck) and offer the next 4 */
+  /** Discard the 4 offered prompts (to the back of the deck) and offer the next 4.
+   *  `refill` (a fresh shuffle) is only used if the deck runs too low to offer 4 prompts. */
   | { type: 'redraw'; refill?: string[] }
+  | { type: 'dealNext' }
   /** Queue an edited player list (3–10 players) for the next round */
   | { type: 'setPlayers'; players: Player[] }
   | { type: 'place'; playerId: string; slot: number }
   | { type: 'unplace'; playerId: string }
   | { type: 'lockIn' }
   | { type: 'reveal'; playerId: string }
-  | { type: 'nextRound'; numbers: Record<string, number> };
+  | { type: 'nextRound'; numbers: Record<string, number>; refill?: string[] };
 
 export function roundReducer(game: PhoneGame | null, action: RoundAction): PhoneGame | null {
   if (action.type === 'newGame') {
@@ -70,7 +70,7 @@ export function roundReducer(game: PhoneGame | null, action: RoundAction): Phone
         players: action.players,
         captainIndex: 0,
         round: 1,
-        phase: 'deal',
+        phase: 'pick',
         deck: action.deck,
         numbers: {},
         dealOrder: [],
@@ -91,8 +91,8 @@ export function roundReducer(game: PhoneGame | null, action: RoundAction): Phone
       if (game.phase !== 'deal') return game;
       const dealt = game.dealt + 1;
       if (dealt < game.players.length) return { ...game, dealt };
-      // Everyone has seen their number: draw the captain's choices.
-      return { ...game, dealt, phase: 'pick', ...drawChoices(game.deck, action.refill) };
+      // Everyone has seen their number: on to the board.
+      return { ...game, dealt, phase: 'rank', slots: game.players.map(() => null) };
     }
 
     case 'redraw': {
@@ -116,11 +116,10 @@ export function roundReducer(game: PhoneGame | null, action: RoundAction): Phone
       const others = game.choices.filter((id) => id !== action.promptId);
       return {
         ...game,
-        phase: 'rank',
+        phase: 'deal', // prompt chosen: now everyone gets their number
         promptId: action.promptId,
         choices: [],
         deck: [...game.deck, ...others], // the 3 not chosen go to the back of the deck
-        slots: game.players.map(() => null),
       };
     }
 
@@ -152,8 +151,8 @@ export function roundReducer(game: PhoneGame | null, action: RoundAction): Phone
     }
 
     case 'reveal': {
-      if (game.phase !== 'reveal' || !isPlayer(game, action.playerId)) return game;
-      if (game.revealed.includes(action.playerId)) return game;
+      // Left to right only: just the next card in slot order can be flipped.
+      if (game.phase !== 'reveal' || game.slots[game.revealed.length] !== action.playerId) return game;
       return { ...game, revealed: [...game.revealed, action.playerId] };
     }
 
@@ -164,6 +163,7 @@ export function roundReducer(game: PhoneGame | null, action: RoundAction): Phone
       return startRound(
         { ...game, players, pendingPlayers: null, captainIndex: nextCaptainIndexIn(game, players), round: game.round + 1 },
         action.numbers,
+        action.refill,
       );
     }
   }
@@ -189,16 +189,17 @@ function nextCaptainIndexIn(game: PhoneGame, players: Player[]): number {
   return game.captainIndex % players.length;
 }
 
-function startRound(game: PhoneGame, numbers: Record<string, number>): PhoneGame {
+/** A fresh round: the captain picks first, so it opens with 4 prompts on offer. */
+function startRound(game: PhoneGame, numbers: Record<string, number>, refill?: string[]): PhoneGame {
   const n = game.players.length;
   const dealOrder = Array.from({ length: n }, (_, i) => game.players[(game.captainIndex + i) % n].id);
   return {
     ...game,
-    phase: 'deal',
+    phase: 'pick',
     numbers,
     dealOrder,
     dealt: 0,
-    choices: [],
+    ...drawChoices(game.deck, refill),
     promptId: null,
     slots: [],
     revealed: [],
@@ -244,4 +245,64 @@ export const upcomingPlayers = (game: PhoneGame): Player[] => game.pendingPlayer
 export function slotRows(count: number): number[] {
   if (count <= 5) return [count];
   return [Math.ceil(count / 2), Math.floor(count / 2)];
+}
+
+/** The player whose card is next to flip: cards are revealed left to right, one at a time. */
+export function nextToReveal(game: PhoneGame): string | undefined {
+  if (game.phase !== 'reveal') return undefined;
+  return game.slots[game.revealed.length] ?? undefined;
+}
+
+/**
+ * Where each card truly belongs: its seat (0 = leftmost) if all the cards on
+ * the board were sorted by number. Uses every number, including cards that are
+ * still face down, since the app dealt them and knows them.
+ */
+export function correctSeats(game: PhoneGame): Record<string, number> {
+  const placed = game.slots.filter((id): id is string => id !== null);
+  const sorted = [...placed].sort((a, b) => game.numbers[a] - game.numbers[b]);
+  const seats: Record<string, number> = {};
+  sorted.forEach((id, seat) => {
+    seats[id] = seat;
+  });
+  return seats;
+}
+
+/**
+ * Which revealed cards are wrong, in the order they were marked.
+ *
+ * Cards are flipped left to right. Whenever a card comes out lower than the
+ * card before it, the order is broken, and the blame goes to whichever of the
+ * two sits further from where it truly belongs (see correctSeats). On a tie,
+ * the newly flipped card is wrong. So the previous card can turn wrong after
+ * the fact, when the next one is flipped.
+ * E.g. 2, 9, 5, 7 sorted is 2, 5, 7, 9: when 5 is flipped (lower than 9),
+ * 9 is two seats from home and 5 only one, so 9 is wrong.
+ */
+export function wrongCards(game: PhoneGame): string[] {
+  const seats = correctSeats(game);
+  const wrong: string[] = [];
+  const idAt = (i: number) => game.slots[i] as string;
+  const offBy = (i: number) => Math.abs(i - seats[idAt(i)]);
+  for (let i = 1; i < game.revealed.length; i++) {
+    if (game.numbers[idAt(i)] >= game.numbers[idAt(i - 1)]) continue; // still in order
+    const blamed = offBy(i) >= offBy(i - 1) ? i : i - 1;
+    if (!wrong.includes(idAt(blamed))) wrong.push(idAt(blamed));
+  }
+  return wrong;
+}
+
+/**
+ * Drinking mode: shots owed this round, per player id.
+ * Each wrong card's player drinks 1, and the captain drinks 1 per wrong card.
+ * If the captain's own card is wrong, that counts once, not twice.
+ */
+export function roundShots(game: PhoneGame): Record<string, number> {
+  const wrong = wrongCards(game);
+  if (wrong.length === 0) return {};
+  const cap = captain(game).id;
+  const shots: Record<string, number> = {};
+  for (const id of wrong) if (id !== cap) shots[id] = 1;
+  shots[cap] = wrong.length;
+  return shots;
 }
