@@ -24,6 +24,8 @@ interface Props {
   home: Spot;
   draggable: boolean;
   faceUp: boolean;
+  /** Revealed out of order (see wrongCards in the engine). */
+  wrong?: boolean;
   slots: Rect[];
   /** Shared with the slot outlines so the slot under a dragged card lights up. */
   hoverSlot: SharedValue<number>;
@@ -174,9 +176,21 @@ export function BoardCard(props: Props) {
           <Text style={[styles.question, { color: player.color }]}>?</Text>
         </Animated.View>
         <Animated.View
-          style={[styles.side, styles.face, { borderColor: numberColor, boxShadow: glow(numberColor, 6, '40') }, faceStyle]}
+          style={[
+            styles.side,
+            styles.face,
+            props.wrong
+              ? { borderColor: colors.red, borderWidth: 3, backgroundColor: colors.wrongFace }
+              : { borderColor: numberColor, boxShadow: glow(numberColor, 6, '40') },
+            faceStyle,
+          ]}
         >
-          <Text style={[styles.number, { color: numberColor }]}>{props.number}</Text>
+          {props.wrong && (
+            <Text style={styles.wrongMark} accessibilityLabel="Wrong">
+              ✕
+            </Text>
+          )}
+          <Text style={[styles.number, { color: numberColor }, props.wrong && { opacity: 0.75 }]}>{props.number}</Text>
           <Text style={styles.faceName} numberOfLines={1}>
             {player.name}
           </Text>
@@ -186,7 +200,11 @@ export function BoardCard(props: Props) {
             style={StyleSheet.absoluteFill}
             onPress={props.onPress}
             accessibilityRole="button"
-            accessibilityLabel={props.faceUp ? `${player.name}, number ${props.number}` : `Reveal ${player.name}`}
+            accessibilityLabel={
+              props.faceUp
+                ? `${player.name}, number ${props.number}${props.wrong ? ', wrong' : ''}`
+                : `Reveal ${player.name}`
+            }
           />
         )}
       </Animated.View>
@@ -212,4 +230,5 @@ const styles = StyleSheet.create({
   question: { fontFamily: fonts.displayBold, fontSize: 32, lineHeight: 36 },
   number: { fontFamily: fonts.displayBold, fontSize: 40, lineHeight: 44 },
   faceName: { fontFamily: fonts.display, fontSize: 13, color: colors.ink, paddingHorizontal: 6 },
+  wrongMark: { position: 'absolute', top: 4, left: 8, fontFamily: fonts.displayBold, fontSize: 16, color: colors.red },
 });

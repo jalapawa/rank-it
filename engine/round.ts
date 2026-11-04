@@ -245,3 +245,40 @@ export function slotRows(count: number): number[] {
   if (count <= 5) return [count];
   return [Math.ceil(count / 2), Math.floor(count / 2)];
 }
+
+/**
+ * Which revealed cards are wrong, in the order they were marked.
+ *
+ * Cards are judged in the order they were flipped (which can be any order):
+ * a newly flipped card is wrong if it's out of order with any earlier-flipped
+ * card that isn't itself wrong. Once wrong, a card stays wrong and is ignored
+ * for every later comparison.
+ */
+export function wrongCards(game: PhoneGame): string[] {
+  const kept: { slot: number; n: number }[] = [];
+  const wrong: string[] = [];
+  for (const id of game.revealed) {
+    const slot = game.slots.indexOf(id);
+    const n = game.numbers[id];
+    const outOfOrder = kept.some((k) => (k.slot < slot && k.n > n) || (k.slot > slot && k.n < n));
+    if (outOfOrder) wrong.push(id);
+    else kept.push({ slot, n });
+  }
+  return wrong;
+}
+
+/**
+ * Drinking mode: shots owed this round, per player id.
+ * Each wrong card's player drinks 1, and the captain drinks 1 for every wrong card
+ * (so a captain whose own card is wrong drinks for both).
+ */
+export function roundShots(game: PhoneGame): Record<string, number> {
+  const shots: Record<string, number> = {};
+  const wrong = wrongCards(game);
+  for (const id of wrong) shots[id] = (shots[id] ?? 0) + 1;
+  if (wrong.length > 0) {
+    const cap = captain(game).id;
+    shots[cap] = (shots[cap] ?? 0) + wrong.length;
+  }
+  return shots;
+}

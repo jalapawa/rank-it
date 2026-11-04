@@ -1,15 +1,22 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
-import { allPlaced, nextCaptain, trayPlayers, type PhoneGame } from '../../engine/round';
+import { allPlaced, captain, nextCaptain, trayPlayers, wrongCards, type PhoneGame } from '../../engine/round';
 import type { Prompt } from '../../engine/types';
 import { usePhoneGame } from '../../store/phoneGame';
+import { useSettings } from '../../store/settings';
 import { colors, fonts, glow, scaleGradient, scaleStops } from '../../theme';
 import { useHaptic } from '../haptics';
 import { BoardCard } from './BoardCard';
 import { boardLayout, inRect, slotSpot, type Rect } from './boardLayout';
+import { FlyingShot, ShotBadge } from './ShotEffects';
+
+interface Flight {
+  key: string;
+  from: { x: number; y: number };
+}
 
 /** The ranking board, used both while ranking and after lock-in for the reveal. */
 export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt }) {
@@ -24,6 +31,41 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
   const layout = useMemo(() => (size ? boardLayout(size.w, size.h, count) : null), [size, count]);
   const ranking = game.phase === 'rank';
   const tray = trayPlayers(game);
+  const drinking = useSettings((s) => s.drinking);
+
+  // Wrong cards are derived from the game state (see engine/round.ts).
+  const wrong = wrongCards(game);
+  const lead = captain(game);
+
+  // Drinking mode: every newly wrong card sends a glass flying to the captain.
+  // Cards that were already wrong when this board opened (e.g. after resuming)
+  // count straight away instead of replaying their animation.
+  const seenWrong = useRef(new Set(wrong));
+  const [flights, setFlights] = useState<Flight[]>([]);
+  const [landed, setLanded] = useState(wrong.length);
+  useEffect(() => {
+    if (!layout) return;
+    const fresh = wrong.filter((id) => !seenWrong.current.has(id));
+    if (fresh.length === 0) return;
+    fresh.forEach((id) => seenWrong.current.add(id));
+    haptic('impact');
+    if (!drinking) {
+      setLanded((n) => n + fresh.length);
+      return;
+    }
+    setFlights((f) => [
+      ...f,
+      ...fresh.map((id) => {
+        const r = layout.slots[game.slots.indexOf(id)];
+        return { key: `${game.round}-${id}`, from: { x: r.x + r.w / 2, y: r.y + r.h / 2 } };
+      }),
+    ]);
+  }, [wrong.join(','), layout]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Where the captain's counter sits: their card's top-right corner.
+  const captainSlot = layout ? layout.slots[game.slots.indexOf(lead.id)] : undefined;
+  const corner = (r: Rect) => ({ x: r.x + r.w - 6, y: r.y + 6 });
+  const captainWrong = wrong.includes(lead.id);
 
   const onDrop = (playerId: string, slot: number, cx: number, cy: number): boolean => {
     if (!layout || !ranking) return false;
@@ -75,6 +117,7 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
             const faceUp = game.revealed.includes(player.id);
             return (
               <BoardCard
+                wrong={wrong.includes(player.id)}
                 key={player.id}
                 player={player}
                 number={game.numbers[player.id]}
@@ -96,6 +139,33 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
               />
             );
           })}
+
+          {/* Drinking mode: 1 shot on each wrong card (except the captain's, which shows their total). */}
+          {drinking &&
+            !ranking &&
+            wrong
+              .filter((id) => id !== lead.id)
+              .map((id) => {
+                const r = layout.slots[game.slots.indexOf(id)];
+                return <ShotBadge key={`shot-${id}`} {...corner(r)} count={1} />;
+              })}
+          {drinking && !ranking && captainSlot && (captainWrong || landed > 0) && (
+            <ShotBadge {...corner(captainSlot)} count={(captainWrong ? 1 : 0) + Math.min(landed, wrong.length)} />
+          )}
+          {drinking &&
+            captainSlot &&
+            flights.map((f) => (
+              <FlyingShot
+                key={f.key}
+                from={f.from}
+                to={corner(captainSlot)}
+                onLand={() => {
+                  setFlights((all) => all.filter((x) => x.key !== f.key));
+                  setLanded((n) => n + 1);
+                  haptic('success');
+                }}
+              />
+            ))}
         </>
       )}
     </View>

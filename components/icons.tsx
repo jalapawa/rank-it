@@ -65,5 +65,15 @@ export function PeopleIcon({ color, size = 20 }: IconProps) {
   );
 }
 
+/** A shot glass, optionally filled. */
+export function ShotIcon({ color, size = 22, filled = false }: IconProps & { filled?: boolean }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      {filled && <Path d="M6.6 9.5h10.8l-1.3 10.1a1.6 1.6 0 0 1-1.6 1.4H9.5a1.6 1.6 0 0 1-1.6-1.4z" fill={color} opacity={0.85} />}
+      <Path stroke={color} {...stroke} d="M5 3.5h14l-2.2 16.2a1.6 1.6 0 0 1-1.6 1.3H8.8a1.6 1.6 0 0 1-1.6-1.3z" />
+    </Svg>
+  );
+}
+
 export const FLAME_PATH =
   'M12 1.5c.7 3.2 3.6 5.3 5.2 8.1A7 7 0 1 1 5 12.6c.7-2.2 2.2-3.7 3.3-4.7.2 1.7 1 3 2.2 3.4.7-3 1.4-6.2 1.5-9.8z';

@@ -1,21 +1,30 @@
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { CardsIcon, GearIcon, PhoneIcon } from '../components/icons';
+import { CardsIcon, GearIcon, PhoneIcon, ShotIcon } from '../components/icons';
 import { SpiceFlames } from '../components/SpiceFlames';
 import { IconButton, ModeButton, Screen } from '../components/ui';
+import { usePhoneGame } from '../store/phoneGame';
 import { useSettings } from '../store/settings';
-import { colors, fonts, scaleGradient, scaleStops } from '../theme';
+import { colors, fonts, glow, scaleGradient, scaleStops } from '../theme';
 
 export default function Home() {
   const spice = useSettings((s) => s.spice);
   const setSpice = useSettings((s) => s.setSpice);
   const haptics = useSettings((s) => s.haptics);
+  const drinking = useSettings((s) => s.drinking);
+  const setDrinking = useSettings((s) => s.setDrinking);
+  const savedGame = usePhoneGame((s) => s.game);
 
   return (
     <Screen style={styles.screen}>
+      <View style={styles.settings}>
+        <IconButton label="Settings" onPress={() => router.push('/settings')}>
+          <GearIcon color={colors.muted} />
+        </IconButton>
+      </View>
       <View style={styles.left}>
         <View>
           <Text style={[styles.logo, { color: colors.ink, textShadowColor: `${colors.ice}8C` }]}>RANK</Text>
@@ -32,9 +41,6 @@ export default function Home() {
           style={styles.miniScale}
         />
         <View style={styles.controls}>
-          <IconButton label="Settings" onPress={() => router.push('/settings')}>
-            <GearIcon color={colors.muted} />
-          </IconButton>
           <SpiceFlames
             value={spice}
             onChange={(level) => {
@@ -42,6 +48,18 @@ export default function Home() {
               setSpice(level);
             }}
           />
+          <Pressable
+            onPress={() => {
+              if (haptics) void Haptics.selectionAsync();
+              setDrinking(!drinking);
+            }}
+            accessibilityRole="switch"
+            accessibilityLabel="Drinking game"
+            accessibilityState={{ checked: drinking }}
+            style={[styles.drink, drinking && styles.drinkOn]}
+          >
+            <ShotIcon color={drinking ? colors.gold : '#4A4580'} filled={drinking} />
+          </Pressable>
         </View>
       </View>
       <View style={styles.right}>
@@ -59,6 +77,18 @@ export default function Home() {
           icon={<PhoneIcon color={colors.pink} />}
           onPress={() => router.push('/play')}
         />
+        {savedGame && (
+          <Pressable
+            onPress={() => router.push('/play/game')}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.resume, pressed && { opacity: 0.8 }]}
+          >
+            <Text style={styles.resumeText}>Resume game</Text>
+            <Text style={styles.resumeMeta}>
+              Round {savedGame.round} · {savedGame.players.length} players
+            </Text>
+          </Pressable>
+        )}
       </View>
     </Screen>
   );
@@ -67,7 +97,32 @@ export default function Home() {
 const styles = StyleSheet.create({
   screen: { flexDirection: 'row', alignItems: 'center', gap: 40 },
   left: { flex: 1, gap: 14 },
-  right: { width: 370, gap: 18 },
+  right: { width: 350, gap: 16 },
+  settings: { position: 'absolute', top: 16, right: 44 },
+  drink: {
+    width: 52,
+    height: 44,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  drinkOn: { borderColor: colors.gold, boxShadow: glow(colors.gold, 14, '59') },
+  resume: {
+    height: 46,
+    paddingHorizontal: 18,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.electric,
+    backgroundColor: colors.surface,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  resumeText: { fontFamily: fonts.display, fontSize: 17, color: colors.ink },
+  resumeMeta: { fontFamily: fonts.body, fontSize: 12, color: colors.muted },
   logo: {
     fontFamily: fonts.displayBold,
     fontSize: 72,

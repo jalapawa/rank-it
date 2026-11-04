@@ -1,4 +1,6 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { deck } from '../content/deck';
 import { dealNumbers, PROMPT_CHOICES } from '../engine/deal';
@@ -29,7 +31,12 @@ interface PhoneGameStore {
 
 // Like the card-mode store: this is the only place with randomness.
 // It prepares shuffles and dealt numbers, then hands them to the pure reducer.
-export const usePhoneGame = create<PhoneGameStore>()((set, get) => {
+//
+// The game is plain data, so `persist` saves it to the phone after every
+// action. If the app gets closed mid-game, it comes back exactly where it was.
+export const usePhoneGame = create<PhoneGameStore>()(
+  persist(
+  (set, get) => {
   const dispatch = (action: RoundAction): boolean => {
     const before = get().game;
     const after = roundReducer(before, action);
@@ -79,4 +86,12 @@ export const usePhoneGame = create<PhoneGameStore>()((set, get) => {
     },
     quit: () => set({ game: null }),
   };
-});
+},
+    {
+      name: 'rankit-game',
+      version: 1,
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: (s) => ({ game: s.game, filter: s.filter }),
+    },
+  ),
+);

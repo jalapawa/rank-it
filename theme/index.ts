@@ -19,6 +19,8 @@ export const colors = {
   violet: '#A34BFF',
   pink: '#FF2E97',
   red: '#FF3B5C',
+  /** card face when revealed out of order */
+  wrongFace: '#2A1220',
   /** captain badge */
   gold: '#FFD24D',
 } as const;

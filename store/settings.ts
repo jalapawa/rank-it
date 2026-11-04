@@ -8,9 +8,15 @@ interface SettingsState {
   spice: Spice;
   includeActing: boolean;
   haptics: boolean;
+  /** Drinking game: wrong cards cost shots (shown on the reveal). */
+  drinking: boolean;
+  /** Sound effects on or off. */
+  sound: boolean;
   setSpice: (spice: Spice) => void;
   setIncludeActing: (on: boolean) => void;
   setHaptics: (on: boolean) => void;
+  setDrinking: (on: boolean) => void;
+  setSound: (on: boolean) => void;
 }
 
 // `persist` writes these values to AsyncStorage on every change and reads
@@ -21,14 +27,24 @@ export const useSettings = create<SettingsState>()(
       spice: 2,
       includeActing: true,
       haptics: true,
+      drinking: false,
+      sound: true,
       setSpice: (spice) => set({ spice }),
       setIncludeActing: (includeActing) => set({ includeActing }),
       setHaptics: (haptics) => set({ haptics }),
+      setDrinking: (drinking) => set({ drinking }),
+      setSound: (sound) => set({ sound }),
     }),
     {
       name: 'rankit-settings',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (s) => ({ spice: s.spice, includeActing: s.includeActing, haptics: s.haptics }),
+      partialize: (s) => ({
+        spice: s.spice,
+        includeActing: s.includeActing,
+        haptics: s.haptics,
+        drinking: s.drinking,
+        sound: s.sound,
+      }),
     },
   ),
 );
