@@ -35,10 +35,15 @@ export function preloadSounds() {
     try {
       const player = createAudioPlayer(SOURCES[name]);
       player.volume = 1;
+      player.loop = false;
       // Rewind as soon as a sound finishes, so the next play() can start instantly
       // instead of waiting for a rewind first (that wait caused the delay).
+      // Pause first: on Android a finished player still counts as "playing",
+      // so rewinding it alone would start it again, in an endless loop.
       player.addListener('playbackStatusUpdate', (status) => {
-        if (status.didJustFinish) void player.seekTo(0).catch(() => {});
+        if (!status.didJustFinish) return;
+        player.pause();
+        void player.seekTo(0).catch(() => {});
       });
       players[name] = player;
     } catch (e) {
