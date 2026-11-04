@@ -1,3 +1,5 @@
+/// <reference types="node" />
+// ↑ Expo's TypeScript settings leave out Node's types; tests run in Node, so they need them.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
