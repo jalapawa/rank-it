@@ -1,5 +1,7 @@
 import { router } from 'expo-router';
+import type { ReactNode } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn, FadeInRight, FadeOut, FadeOutLeft } from 'react-native-reanimated';
 
 import { DealView } from '../../components/game/DealView';
 import { PickView } from '../../components/game/PickView';
@@ -50,44 +52,58 @@ export default function Game() {
     );
   }
 
+  // Each phase (and each player during dealing) gets its own key. When the key
+  // changes, the old view animates out and the new one animates in on top of it.
+  let key: string;
+  let content: ReactNode;
+  let entering = FadeIn.duration(260);
+  let exiting = FadeOut.duration(160);
+
   if (game.phase === 'deal') {
-    return (
-      <Screen>
-        <DealView key={`${game.round}-${game.dealt}`} game={game} header={quitButton} />
-      </Screen>
+    key = `deal-${game.round}-${game.dealt}`;
+    // Passing the phone: the next player's screen slides in from the right.
+    entering = FadeInRight.duration(300);
+    exiting = FadeOutLeft.duration(200);
+    content = <DealView game={game} header={quitButton} />;
+  } else if (game.phase === 'pick') {
+    key = `pick-${game.round}`;
+    content = <PickView game={game} header={quitButton} />;
+  } else {
+    const prompt = game.promptId ? promptsById.get(game.promptId) : undefined;
+    if (!prompt) return null;
+    const locked = game.phase === 'reveal';
+    key = `board-${game.round}`; // ranking and reveal share one board, so lock-in doesn't remount it
+    content = (
+      <View style={styles.boardScreen}>
+        <View style={styles.bannerRow}>
+          {quitButton}
+          <View style={[styles.banner, locked && styles.bannerLocked]}>
+            <Text style={styles.bannerText} numberOfLines={2}>
+              {prompt.text}
+            </Text>
+          </View>
+          <BoardButton game={game} />
+        </View>
+        <RankBoard game={game} prompt={prompt} />
+      </View>
     );
   }
-
-  if (game.phase === 'pick') {
-    return (
-      <Screen>
-        <PickView game={game} header={quitButton} />
-      </Screen>
-    );
-  }
-
-  const prompt = game.promptId ? promptsById.get(game.promptId) : undefined;
-  if (!prompt) return null;
-  const locked = game.phase === 'reveal';
 
   return (
-    <Screen style={{ gap: 12 }}>
-      <View style={styles.bannerRow}>
-        {quitButton}
-        <View style={[styles.banner, locked && styles.bannerLocked]}>
-          <Text style={styles.bannerText} numberOfLines={2}>
-            {prompt.text}
-          </Text>
-        </View>
-        <BoardButton game={game} />
+    <Screen>
+      <View style={styles.stage}>
+        <Animated.View key={key} entering={entering} exiting={exiting} style={StyleSheet.absoluteFill}>
+          {content}
+        </Animated.View>
       </View>
-      <RankBoard game={game} prompt={prompt} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
+  stage: { flex: 1 },
+  boardScreen: { flex: 1, gap: 12 },
   headerButtons: { flexDirection: 'row', gap: 8 },
   // Shown on the players button while edits are waiting for the next round.
   pendingDot: {
