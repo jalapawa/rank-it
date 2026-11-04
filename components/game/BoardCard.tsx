@@ -48,9 +48,13 @@ export function BoardCard(props: Props) {
   const slotsSV = useSharedValue(slots);
   const enabledSV = useSharedValue(props.draggable);
 
-  const homeX = useSharedValue(home.cx - size.w / 2);
-  const homeY = useSharedValue(home.cy - size.h / 2);
-  const homeScale = useSharedValue(home.scale);
+  // Where the card should rest, computed in JavaScript from the game state.
+  // Kept in a ref (not a shared value) because JavaScript reads it back, and a
+  // shared value written from JavaScript can still hold the old number for a moment.
+  const target = { x: home.cx - size.w / 2, y: home.cy - size.h / 2, scale: home.scale };
+  const targetRef = useRef(target);
+  targetRef.current = target;
+
   const x = useSharedValue(home.cx - size.w / 2);
   const y = useSharedValue(home.cy - size.h / 2);
   const scale = useSharedValue(home.scale);
@@ -65,19 +69,18 @@ export function BoardCard(props: Props) {
     enabledSV.value = props.draggable;
   }, [size, slots, props.draggable]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Glide to wherever the game currently says this card belongs. */
   const settle = useCallback(() => {
-    x.value = withSpring(homeX.value, SPRING);
-    y.value = withSpring(homeY.value, SPRING);
-    scale.value = withSpring(homeScale.value, SPRING);
+    const t = targetRef.current;
+    x.value = withSpring(t.x, SPRING);
+    y.value = withSpring(t.y, SPRING);
+    scale.value = withSpring(t.scale, SPRING);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Whenever the game gives this card a new home, glide there.
   useEffect(() => {
-    homeX.value = home.cx - size.w / 2;
-    homeY.value = home.cy - size.h / 2;
-    homeScale.value = home.scale;
     settle();
-  }, [home.cx, home.cy, home.scale, size.w, size.h, settle]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [target.x, target.y, target.scale, settle]);
 
   useEffect(() => {
     flip.value = withTiming(props.faceUp ? 1 : 0, { duration: 380 });
@@ -94,9 +97,8 @@ export function BoardCard(props: Props) {
       if (!changed) settle(); // nothing changed: fly back home
       // Safety net: once React has applied the new state, make sure the card
       // sits exactly where the game says it is.
-      setTimeout(() => {
-        if (!dragging.value) settle(); // unless the card has been picked up again
-      }, 150);
+      // (If the card is grabbed again meanwhile, the drag simply takes over.)
+      setTimeout(settle, 150);
     },
     [player.id, settle], // eslint-disable-line react-hooks/exhaustive-deps
   );
