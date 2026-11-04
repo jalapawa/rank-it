@@ -35,6 +35,11 @@ export function preloadSounds() {
     try {
       const player = createAudioPlayer(SOURCES[name]);
       player.volume = 1;
+      // Rewind as soon as a sound finishes, so the next play() can start instantly
+      // instead of waiting for a rewind first (that wait caused the delay).
+      player.addListener('playbackStatusUpdate', (status) => {
+        if (status.didJustFinish) void player.seekTo(0).catch(() => {});
+      });
       players[name] = player;
     } catch (e) {
       console.warn(`[sound] could not load ${name}`, e);
@@ -52,15 +57,15 @@ export function playSound(name: SoundName) {
     return;
   }
   try {
-    // Rewind first, then play once the rewind has happened; playing before the
-    // seek completes can be ignored on Android.
-    player
-      .seekTo(0)
-      .then(() => player.play())
-      .catch((e) => {
-        console.warn(`[sound] seek failed for ${name}, playing anyway`, e);
-        player.play();
-      });
+    if (player.playing || player.currentTime > 0.01) {
+      // Still playing, or not rewound yet: restart from the beginning.
+      player
+        .seekTo(0)
+        .then(() => player.play())
+        .catch(() => player.play());
+    } else {
+      player.play(); // already at the start: play straight away
+    }
   } catch (e) {
     console.warn(`[sound] could not play ${name}`, e);
   }

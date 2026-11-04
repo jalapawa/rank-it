@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { DealView } from '../../components/game/DealView';
+import { LeaveGameModal } from '../../components/game/LeaveGameModal';
 import { PickView } from '../../components/game/PickView';
 import { BoardButton, RankBoard } from '../../components/game/RankBoard';
 import { BackIcon, PeopleIcon } from '../../components/icons';
@@ -18,18 +19,24 @@ export default function Game() {
   const game = usePhoneGame((s) => s.game);
   const quit = usePhoneGame((s) => s.quit);
 
-  const leave = () =>
-    Alert.alert('End this game?', 'Players stay saved for next time.', [
-      { text: 'Keep playing', style: 'cancel' },
-      {
-        text: 'End game',
-        style: 'destructive',
-        onPress: () => {
-          router.dismissTo('/');
-          quit();
-        },
-      },
-    ]);
+  const [leaving, setLeaving] = useState(false);
+  const leave = () => setLeaving(true);
+  const leaveModal = (
+    <LeaveGameModal
+      visible={leaving}
+      round={game?.round ?? 1}
+      onKeepPlaying={() => setLeaving(false)}
+      onPause={() => {
+        setLeaving(false);
+        router.dismissTo('/'); // the game stays saved; Home shows "Resume game"
+      }}
+      onEnd={() => {
+        setLeaving(false);
+        router.dismissTo('/');
+        quit();
+      }}
+    />
+  );
 
   // End game + edit players, shown at the top of every phase.
   const quitButton = (
@@ -95,6 +102,7 @@ export default function Game() {
           {content}
         </Animated.View>
       </View>
+      {leaveModal}
     </Screen>
   );
 }

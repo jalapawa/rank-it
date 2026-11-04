@@ -55,7 +55,6 @@ export function DealView({ game, header }: { game: PhoneGame; header: ReactNode 
         <Pressable
           onPress={() => {
             haptic('impact');
-            playSound('flip');
             setShown(!shown);
             setSeen(true);
           }}
