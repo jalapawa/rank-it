@@ -4,6 +4,7 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { colors } from '../theme';
 
@@ -20,8 +21,9 @@ export default function RootLayout() {
 
   if (!fontsLoaded) return <View style={{ flex: 1, backgroundColor: colors.night }} />;
 
+  // GestureHandlerRootView lets drag gestures work anywhere in the app.
   return (
-    <>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.night }}>
       <StatusBar hidden />
       <Stack
         screenOptions={{
@@ -30,6 +32,6 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: colors.night },
         }}
       />
-    </>
+    </GestureHandlerRootView>
   );
 }

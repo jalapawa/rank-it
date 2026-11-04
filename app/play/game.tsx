@@ -1,0 +1,97 @@
+import { router } from 'expo-router';
+import { Alert, StyleSheet, Text, View } from 'react-native';
+
+import { DealView } from '../../components/game/DealView';
+import { PickView } from '../../components/game/PickView';
+import { RankBoard } from '../../components/game/RankBoard';
+import { BackIcon } from '../../components/icons';
+import { IconButton, Screen } from '../../components/ui';
+import { promptsById } from '../../content/deck';
+import { usePhoneGame } from '../../store/phoneGame';
+import { colors, fonts } from '../../theme';
+
+// One route for the whole round. The phase in the game state decides which
+// view shows, so the screens can never get out of step with the rules.
+export default function Game() {
+  const game = usePhoneGame((s) => s.game);
+  const quit = usePhoneGame((s) => s.quit);
+
+  const leave = () =>
+    Alert.alert('End this game?', 'Players stay saved for next time.', [
+      { text: 'Keep playing', style: 'cancel' },
+      {
+        text: 'End game',
+        style: 'destructive',
+        onPress: () => {
+          router.dismissTo('/');
+          quit();
+        },
+      },
+    ]);
+
+  const quitButton = (
+    <IconButton label="End game" onPress={leave}>
+      <BackIcon color={colors.muted} />
+    </IconButton>
+  );
+
+  if (!game) {
+    return (
+      <Screen style={styles.center}>
+        <Text style={styles.muted}>No game running.</Text>
+      </Screen>
+    );
+  }
+
+  if (game.phase === 'deal') {
+    return (
+      <Screen>
+        <DealView key={`${game.round}-${game.dealt}`} game={game} header={quitButton} />
+      </Screen>
+    );
+  }
+
+  if (game.phase === 'pick') {
+    return (
+      <Screen>
+        <PickView game={game} header={quitButton} />
+      </Screen>
+    );
+  }
+
+  const prompt = game.promptId ? promptsById.get(game.promptId) : undefined;
+  if (!prompt) return null;
+  const locked = game.phase === 'reveal';
+
+  return (
+    <Screen style={{ gap: 12 }}>
+      <View style={styles.bannerRow}>
+        {quitButton}
+        <View style={[styles.banner, locked && styles.bannerLocked]}>
+          <Text style={styles.bannerText} numberOfLines={2}>
+            {prompt.text}
+          </Text>
+        </View>
+      </View>
+      <RankBoard game={game} prompt={prompt} />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { alignItems: 'center', justifyContent: 'center' },
+  muted: { fontFamily: fonts.body, color: colors.muted },
+  bannerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  banner: {
+    flex: 1,
+    minHeight: 58,
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+    borderRadius: 18,
+    backgroundColor: colors.card,
+    justifyContent: 'center',
+    boxShadow: `0 0 0 2px ${colors.electric}, 0 0 26px ${colors.electric}66`,
+  },
+  bannerLocked: { boxShadow: `0 0 0 2px ${colors.red}, 0 0 26px ${colors.red}66` },
+  bannerText: { fontFamily: fonts.display, fontSize: 17, lineHeight: 21, textAlign: 'center', color: colors.cardInk },
+});
