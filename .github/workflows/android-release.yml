@@ -18,7 +18,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest # comes with the Android SDK preinstalled
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
       - name: Check out the code
@@ -35,7 +35,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-          cache: gradle
+          # No Gradle cache here: android/ doesn't exist until prebuild runs,
+          # so setup-java finds no Gradle files to key a cache on and fails.
 
       - name: Install dependencies
         run: npm ci
@@ -60,9 +61,18 @@ jobs:
       - name: Generate the native Android project
         run: npx expo prebuild --platform android --no-install
 
+      # Caches Gradle's downloads between runs. GitHub only shares caches from
+      # main with other runs (a tag run can't read another tag's cache), so a
+      # manual run on main is what warms it up for later releases.
+      - name: Set up Gradle with caching
+        uses: gradle/actions/setup-gradle@v5
+
+      # Only arm64-v8a: what every phone from the last ~8 years runs. By default
+      # React Native compiles its native C++ four times (also for old 32-bit
+      # phones and x86 emulators), which is most of the build time.
       - name: Build the release APK
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon
+        run: ./gradlew assembleRelease --no-daemon --build-cache -PreactNativeArchitectures=arm64-v8a
 
       - name: Name the APK
         id: apk
