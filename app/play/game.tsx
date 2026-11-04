@@ -4,7 +4,7 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 import { DealView } from '../../components/game/DealView';
 import { PickView } from '../../components/game/PickView';
 import { BoardButton, RankBoard } from '../../components/game/RankBoard';
-import { BackIcon } from '../../components/icons';
+import { BackIcon, PeopleIcon } from '../../components/icons';
 import { IconButton, Screen } from '../../components/ui';
 import { promptsById } from '../../content/deck';
 import { usePhoneGame } from '../../store/phoneGame';
@@ -29,10 +29,17 @@ export default function Game() {
       },
     ]);
 
+  // End game + edit players, shown at the top of every phase.
   const quitButton = (
-    <IconButton label="End game" onPress={leave}>
-      <BackIcon color={colors.muted} />
-    </IconButton>
+    <View style={styles.headerButtons}>
+      <IconButton label="End game" onPress={leave}>
+        <BackIcon color={colors.muted} />
+      </IconButton>
+      <IconButton label="Edit players" onPress={() => router.push('/play/edit')}>
+        <PeopleIcon color={colors.muted} />
+        {game?.pendingPlayers && <View style={styles.pendingDot} />}
+      </IconButton>
+    </View>
   );
 
   if (!game) {
@@ -81,6 +88,17 @@ export default function Game() {
 
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
+  headerButtons: { flexDirection: 'row', gap: 8 },
+  // Shown on the players button while edits are waiting for the next round.
+  pendingDot: {
+    position: 'absolute',
+    top: 7,
+    right: 7,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.electric,
+  },
   muted: { fontFamily: fonts.body, color: colors.muted },
   bannerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   banner: {
