@@ -12,6 +12,7 @@ import type { PromptKind } from '../engine/types';
 import { useCardMode } from '../store/cardMode';
 import { useSettings } from '../store/settings';
 import { colors, fonts, spiceNames } from '../theme';
+import { playSound } from '../components/sounds';
 
 const KIND_LABEL: Record<PromptKind, string> = { talk: 'Talk', act: 'Act', finish: 'Finish the sentence' };
 
@@ -41,6 +42,7 @@ export default function CardMode() {
     Animated.timing(slide, { toValue: 1, duration: 140, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(
       () => {
         next();
+        playSound('flip');
         slide.setValue(-1);
         Animated.timing(slide, {
           toValue: 0,

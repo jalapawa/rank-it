@@ -11,6 +11,7 @@ import type { Prompt, PromptKind } from '../../engine/types';
 import { usePhoneGame } from '../../store/phoneGame';
 import { colors, fonts, glow, scaleGradient, scaleStops, spiceColors, spiceNames } from '../../theme';
 import { useHaptic } from '../haptics';
+import { playSound } from '../sounds';
 
 const KIND: Record<PromptKind, string> = { talk: 'Talk', act: 'Act', finish: 'Finish' };
 /** How far left (in points) a swipe must go, or how fast, to count. */
@@ -51,7 +52,10 @@ export function PickView({ game, header }: { game: PhoneGame; header: ReactNode 
     });
   }, [redraw]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const buzz = useCallback(() => haptic('select'), [haptic]);
+  const buzz = useCallback(() => {
+    haptic('select');
+    playSound('swipe');
+  }, [haptic]);
 
   const swipe = usePanGesture({
     activeOffsetX: [-24, 100000], // only a leftward drag starts it, so taps still pick
@@ -114,6 +118,7 @@ export function PickView({ game, header }: { game: PhoneGame; header: ReactNode 
                 rowHeight={rowHeight}
                 onPick={() => {
                   haptic('select');
+                  playSound('select');
                   pick(p.id);
                 }}
               />

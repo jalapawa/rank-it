@@ -6,6 +6,7 @@ import { captain, currentDealPlayer, type PhoneGame } from '../../engine/round';
 import { usePhoneGame } from '../../store/phoneGame';
 import { colors, fonts, glow } from '../../theme';
 import { useHaptic } from '../haptics';
+import { playSound } from '../sounds';
 
 /**
  * Pass-the-phone screen. Tap the circle to show the number, tap again to hide it.
@@ -54,6 +55,7 @@ export function DealView({ game, header }: { game: PhoneGame; header: ReactNode 
         <Pressable
           onPress={() => {
             haptic('impact');
+            playSound('flip');
             setShown(!shown);
             setSeen(true);
           }}
@@ -83,6 +85,7 @@ export function DealView({ game, header }: { game: PhoneGame; header: ReactNode 
           disabled={!seen}
           onPress={() => {
             setShown(false); // hide before the phone moves on
+            playSound('tap');
             dealNext();
           }}
           accessibilityRole="button"

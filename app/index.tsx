@@ -9,6 +9,7 @@ import { IconButton, ModeButton, Screen } from '../components/ui';
 import { usePhoneGame } from '../store/phoneGame';
 import { useSettings } from '../store/settings';
 import { colors, fonts, glow, scaleGradient, scaleStops } from '../theme';
+import { playSound } from '../components/sounds';
 
 export default function Home() {
   const spice = useSettings((s) => s.spice);
@@ -45,12 +46,14 @@ export default function Home() {
             value={spice}
             onChange={(level) => {
               if (haptics) void Haptics.selectionAsync();
+              playSound('tap');
               setSpice(level);
             }}
           />
           <Pressable
             onPress={() => {
               if (haptics) void Haptics.selectionAsync();
+              playSound(drinking ? 'tap' : 'shot');
               setDrinking(!drinking);
             }}
             accessibilityRole="switch"

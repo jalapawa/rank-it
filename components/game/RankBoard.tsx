@@ -12,6 +12,7 @@ import { useHaptic } from '../haptics';
 import { BoardCard } from './BoardCard';
 import { boardLayout, inRect, slotSpot, type Rect } from './boardLayout';
 import { FlyingShot, ShotBadge } from './ShotEffects';
+import { playSound } from '../sounds';
 
 interface Flight {
   key: string;
@@ -72,7 +73,10 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
     let changed = false;
     if (slot >= 0) changed = place(playerId, slot);
     else if (inRect(layout.panel, cx, cy)) changed = unplace(playerId);
-    if (changed) haptic('select');
+    if (changed) {
+      haptic('select');
+      playSound('tap');
+    }
     return changed;
   };
 
@@ -132,6 +136,9 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
                   !ranking && !faceUp
                     ? () => {
                         haptic('impact');
+                        // Right or wrong decides the sound: check before revealing.
+                        const turnsWrong = wrongCards({ ...game, revealed: [...game.revealed, player.id] }).includes(player.id);
+                        playSound(turnsWrong ? 'wrong' : 'reveal');
                         reveal(player.id);
                       }
                     : undefined
@@ -163,6 +170,7 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
                   setFlights((all) => all.filter((x) => x.key !== f.key));
                   setLanded((n) => n + 1);
                   haptic('success');
+                  playSound('shot');
                 }}
               />
             ))}
@@ -186,6 +194,7 @@ export function BoardButton({ game }: { game: PhoneGame }) {
         disabled={!ready}
         onPress={() => {
           haptic('success');
+          playSound('lock');
           lockIn();
         }}
         accessibilityRole="button"
@@ -200,7 +209,10 @@ export function BoardButton({ game }: { game: PhoneGame }) {
   }
   return (
     <Pressable
-      onPress={nextRound}
+      onPress={() => {
+        playSound('chime');
+        nextRound();
+      }}
       accessibilityRole="button"
       style={({ pressed }) => [styles.button, styles.next, pressed && { opacity: 0.8 }]}
     >
