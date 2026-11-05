@@ -1,5 +1,5 @@
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import { colors } from '../theme';
+import { chili, colors } from '../theme';
 
 interface IconProps {
   color: string;
@@ -83,6 +83,21 @@ export function MugIcon({ color, size = 22 }: IconProps) {
       <Path d="M5.5 9h10v10.5a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5z" fill={color} opacity={0.85} />
       <Path stroke={color} {...stroke} d="M5.5 9h10v10.5a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5zM15.5 11.5h2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-2" />
       <Path fill={colors.ink} d="M4.8 9.6c-1.3-.3-1.6-2.6.2-3.1.2-1.9 2.6-2.6 3.7-1.2 1-1.6 3.8-1.3 4.2.6 1.7-.3 2.9 1.6 1.8 2.9-.3.5-.9.8-1.5.8z" />
+    </Svg>
+  );
+}
+
+/** A chili pepper: the secret super spicy level. */
+export function ChiliIcon({ size = 26, body = chili.body, stem = chili.stem }: { size?: number; body?: string; stem?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path
+        d="M15.6 8.2c2.6 1.6 3 5.4.2 8.6-2.9 3.4-7.4 4.9-11.6 4.3 3.3-1.6 6.2-4 7.5-7.4.9-2.4 1.5-4.9 3.9-5.5z"
+        fill={body}
+      />
+      <Path d="M8.2 17.6c1.6-1.1 2.9-2.6 3.7-4.4" stroke={colors.ink} strokeWidth={1.2} strokeLinecap="round" opacity={0.5} fill="none" />
+      <Path d="M13.6 8.6c.6-1.6 2.6-2.3 4.1-1.3 1 .7 1.2 1.9.8 2.9-1.1-.9-3-1.5-4.9-1.6z" fill={stem} />
+      <Path d="M16.3 7c-.2-1.8.6-3.4 2.4-4" stroke={stem} strokeWidth={1.8} strokeLinecap="round" fill="none" />
     </Svg>
   );
 }

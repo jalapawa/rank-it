@@ -4,9 +4,8 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { deck } from '../content/deck';
 import { dealNumbers, PROMPT_CHOICES } from '../engine/deal';
-import { filterDeck } from '../engine/deck';
+import { buildDeck } from '../engine/deck';
 import { roundReducer, upcomingPlayers, type PhoneGame, type Player, type RoundAction } from '../engine/round';
-import { shuffle } from '../engine/shuffle';
 import type { DeckFilter } from '../engine/types';
 
 interface PhoneGameStore {
@@ -45,7 +44,7 @@ export const usePhoneGame = create<PhoneGameStore>()(
   };
   const freshDeck = () => {
     const filter = get().filter;
-    return filter ? shuffle(filterDeck(deck, filter).map((p) => p.id)) : [];
+    return filter ? buildDeck(deck, filter) : [];
   };
 
   return {

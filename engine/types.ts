@@ -2,8 +2,15 @@
 
 export type PromptKind = 'talk' | 'act' | 'finish';
 
-/** 1 = mild, 2 = medium, 3 = spicy, 4 = wild */
-export type Spice = 1 | 2 | 3 | 4;
+/**
+ * 1 = mild, 2 = medium, 3 = spicy, 4 = wild, 5 = super wild.
+ * As a setting, 5 is the secret super spicy mode: only spicy and wilder
+ * prompts, and super wild prompts only ever show up there.
+ */
+export type Spice = 1 | 2 | 3 | 4 | 5;
+
+/** The secret level (see SpiceFlames). */
+export const SUPER_SPICE = 5;
 
 export interface Prompt {
   /** Never changes, even if the text is reworded. Saved games point at this. */

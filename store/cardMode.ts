@@ -2,12 +2,13 @@ import { create } from 'zustand';
 
 import { deck } from '../content/deck';
 import { cardModeReducer, currentPromptId, initialCardMode, isLastCard, type CardModeState } from '../engine/cardMode';
-import { filterDeck } from '../engine/deck';
-import { reshuffleAvoiding, shuffle } from '../engine/shuffle';
+import { buildDeck } from '../engine/deck';
+import { avoidFirst } from '../engine/shuffle';
 import type { DeckFilter } from '../engine/types';
 
 interface CardModeStore {
   game: CardModeState;
+  filter: DeckFilter | null;
   start: (filter: DeckFilter) => void;
   next: () => void;
 }
@@ -16,13 +17,15 @@ interface CardModeStore {
 // the result to the pure reducer inside an action.
 export const useCardMode = create<CardModeStore>()((set, get) => ({
   game: initialCardMode,
+  filter: null,
   start: (filter) => {
-    const ids = filterDeck(deck, filter).map((p) => p.id);
-    set({ game: cardModeReducer(get().game, { type: 'start', order: shuffle(ids) }) });
+    set({ filter, game: cardModeReducer(get().game, { type: 'start', order: buildDeck(deck, filter) }) });
   },
   next: () => {
-    const game = get().game;
-    const reshuffled = isLastCard(game) ? reshuffleAvoiding(game.order, currentPromptId(game)) : undefined;
+    const { game, filter } = get();
+    // A fresh pass gets a fresh (possibly weighted) shuffle of the same settings.
+    const reshuffled =
+      isLastCard(game) && filter ? avoidFirst(buildDeck(deck, filter), currentPromptId(game)) : undefined;
     set({ game: cardModeReducer(game, { type: 'next', reshuffled }) });
   },
 }));
