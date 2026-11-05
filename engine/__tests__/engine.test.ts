@@ -18,7 +18,7 @@ describe('the deck file', () => {
     assert.deepEqual(validateDeck(deck), []);
   });
   it('has prompts at every spice level', () => {
-    for (const level of [1, 2, 3, 4]) {
+    for (const level of [1, 2, 3, 4, 5]) {
       assert.ok(deck.some((p) => p.spice === level), `no prompts at spice ${level}`);
     }
   });

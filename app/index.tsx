@@ -51,7 +51,7 @@ export default function Home() {
               setSpice(level);
             }}
             onSuper={() => {
-              playSound('swipe');
+              // The burst plays its own sound when it starts, so they stay in sync.
               setSpice(5);
               setFire(Date.now());
             }}
