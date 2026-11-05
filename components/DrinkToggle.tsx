@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   useAnimatedStyle,
@@ -12,10 +12,11 @@ import Animated, {
 import Svg, { Path } from 'react-native-svg';
 
 import { DRINK_MODES, type DrinkMode } from '../store/settings';
-import { colors, fonts, glow } from '../theme';
+import { colors, glow } from '../theme';
 import { ShotIcon } from './icons';
 
-const LABELS: Record<DrinkMode, string> = { off: 'No drinks', on: 'Drinks', heavy: 'Heavy' };
+// Only read out by screen readers; on screen the icon says it all.
+const LABELS: Record<DrinkMode, string> = { off: 'No drinks', on: 'Drinks', heavy: 'Heavy drinking' };
 
 /** The drinking button on Home. Each tap steps off → on → heavy → off. */
 export function DrinkToggle({ value, onChange }: { value: DrinkMode; onChange: (mode: DrinkMode) => void }) {
@@ -41,7 +42,6 @@ export function DrinkToggle({ value, onChange }: { value: DrinkMode; onChange: (
           </>
         )}
       </View>
-      {on && <Text style={[styles.label, heavy && styles.labelHeavy]}>{LABELS[value]}</Text>}
     </Pressable>
   );
 }
@@ -67,7 +67,7 @@ function Sparkle({ x, y, size, color, delay }: { x: number; y: number; size: num
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  row: { flexDirection: 'row', alignItems: 'center' },
   box: {
     width: 52,
     height: 44,
@@ -84,15 +84,5 @@ const styles = StyleSheet.create({
     borderColor: colors.gold,
     backgroundColor: `${colors.gold}1F`,
     boxShadow: `0 0 0 1px ${colors.pink}, ${glow(colors.gold, 26, '8C')}`,
-  },
-  label: { fontFamily: fonts.display, fontSize: 15, color: colors.gold },
-  labelHeavy: {
-    fontFamily: fonts.displayBold,
-    fontSize: 17,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    textShadowColor: `${colors.pink}CC`,
-    textShadowRadius: 12,
-    textShadowOffset: { width: 0, height: 0 },
   },
 });

@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 
-import { captain, nextCaptain, type PhoneGame, type Player } from '../../engine/round';
+import { captain, nextCaptain, type PhoneGame, type Player, type RoundDrinks } from '../../engine/round';
 import { colors, fonts, glow } from '../../theme';
-import { ShotIcon } from '../icons';
+import { MugIcon, ShotIcon } from '../icons';
 
 /** The themed popup frame (same look as the leave-game panel). Tapping outside cancels. */
 function Dialog(props: { visible: boolean; accent: string; onCancel: () => void; children: ReactNode }) {
@@ -75,50 +75,72 @@ export function DrinkSummaryModal(props: {
   visible: boolean;
   game: PhoneGame;
   heavy: boolean;
-  shots: Record<string, number>;
+  drinks: RoundDrinks;
   onBack: () => void;
   onNext: () => void;
 }) {
-  const { game, shots } = props;
-  const lead = captain(game).id;
+  const { game } = props;
+  const { sips, chug, gives } = props.drinks;
+  const lead = captain(game);
   const drinkers = game.players
-    .filter((p) => (shots[p.id] ?? 0) > 0)
-    .sort((a, b) => shots[b.id] - shots[a.id]);
-  const total = drinkers.reduce((sum, p) => sum + shots[p.id], 0);
+    .filter((p) => (sips[p.id] ?? 0) > 0)
+    .sort((a, b) => sips[b.id] - sips[a.id]);
+  const total = drinkers.reduce((sum, p) => sum + sips[p.id], 0);
   const accent = props.heavy ? colors.pink : colors.gold;
+  const chugger = chug ? game.players.find((p) => p.id === chug) : undefined;
+
+  let title: ReactNode;
+  if (gives > 0) title = <Text style={[styles.title, { color: colors.ice }]}>Perfect round!</Text>;
+  else if (drinkers.length === 0 && !chugger) title = <Text style={[styles.title, { color: colors.ice }]}>Perfect order!</Text>;
+  else
+    title = (
+      <View style={styles.titleRow}>
+        <Text style={[styles.title, props.heavy && styles.titleHeavy]}>{props.heavy ? 'Drink up!' : 'Drinks this round'}</Text>
+        {total > 0 && (
+          <Text style={styles.total}>
+            {total} {total === 1 ? 'sip' : 'sips'}
+          </Text>
+        )}
+      </View>
+    );
 
   return (
     <Dialog visible={props.visible} accent={accent} onCancel={props.onBack}>
-      {drinkers.length === 0 ? (
-        <>
-          <Text style={[styles.title, { color: colors.ice }]}>Perfect order!</Text>
-          <Text style={styles.body}>Nobody drinks this round.</Text>
-        </>
-      ) : (
-        <>
-          <View style={styles.titleRow}>
-            <Text style={[styles.title, props.heavy && styles.titleHeavy]}>{props.heavy ? 'Drink up!' : 'Drinks this round'}</Text>
-            <Text style={styles.total}>
-              {total} {total === 1 ? 'shot' : 'shots'}
-            </Text>
-          </View>
-          <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
-            {drinkers.map((p) => (
-              <View key={p.id} style={[styles.row, { borderColor: `${p.color}66` }]}>
-                <Text style={[styles.name, { color: p.color }]} numberOfLines={1}>
-                  {p.name}
-                  {p.id === lead ? <Text style={styles.captain}>  captain</Text> : null}
-                </Text>
-                <View style={styles.glasses}>
-                  {Array.from({ length: Math.min(shots[p.id], 4) }, (_, i) => (
-                    <ShotIcon key={i} color={colors.gold} size={16} filled />
-                  ))}
-                </View>
-                <Text style={styles.count}>×{shots[p.id]}</Text>
+      {title}
+      {gives > 0 && (
+        <Text style={styles.body}>
+          <Text style={{ color: lead.color }}>{lead.name}</Text> got every card right and hands out {gives} sips to
+          anyone they like.
+        </Text>
+      )}
+      {gives === 0 && drinkers.length === 0 && !chugger && <Text style={styles.body}>Nobody drinks this round.</Text>}
+      {(chugger || drinkers.length > 0) && (
+        <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+          {chugger && (
+            <View style={[styles.row, styles.chugRow]}>
+              <Text style={[styles.name, { color: chugger.color }]} numberOfLines={1}>
+                {chugger.name}
+                <Text style={styles.captain}>  captain</Text>
+              </Text>
+              <MugIcon color={colors.gold} size={20} />
+              <Text style={[styles.count, { color: colors.red }]}>CHUG</Text>
+            </View>
+          )}
+          {drinkers.map((p) => (
+            <View key={p.id} style={[styles.row, { borderColor: `${p.color}66` }]}>
+              <Text style={[styles.name, { color: p.color }]} numberOfLines={1}>
+                {p.name}
+                {p.id === lead.id ? <Text style={styles.captain}>  captain</Text> : null}
+              </Text>
+              <View style={styles.glasses}>
+                {Array.from({ length: Math.min(sips[p.id], 4) }, (_, i) => (
+                  <ShotIcon key={i} color={colors.gold} size={16} filled />
+                ))}
               </View>
-            ))}
-          </ScrollView>
-        </>
+              <Text style={styles.count}>×{sips[p.id]}</Text>
+            </View>
+          ))}
+        </ScrollView>
       )}
       <View style={styles.buttons}>
         <Button label="Back to the board" onPress={props.onBack} outline={colors.electric} />
@@ -167,6 +189,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  chugRow: { borderColor: colors.red, backgroundColor: colors.wrongFace },
   name: { flex: 1, fontFamily: fonts.display, fontSize: 16 },
   captain: { fontFamily: fonts.bodySemi, fontSize: 10, color: colors.muted, textTransform: 'uppercase' },
   glasses: { flexDirection: 'row', gap: 1 },

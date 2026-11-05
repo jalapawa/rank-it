@@ -5,7 +5,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { WrongRule } from '../engine/round';
 import type { Spice } from '../engine/types';
 
-/** Drinking game: off, on (a shot per wrong card), or heavy (shots per seat off). */
+/** Drinking game: off, on (a sip per wrong card), or heavy (sips per seat off). */
 export type DrinkMode = 'off' | 'on' | 'heavy';
 export const DRINK_MODES: DrinkMode[] = ['off', 'on', 'heavy'];
 
@@ -16,7 +16,7 @@ interface SettingsState {
   spice: Spice;
   includeActing: boolean;
   haptics: boolean;
-  /** Drinking game: wrong cards cost shots (shown on the reveal). */
+  /** Drinking game: wrong cards cost sips (shown on the reveal). */
   drinking: DrinkMode;
   /** Sound effects on or off. */
   sound: boolean;

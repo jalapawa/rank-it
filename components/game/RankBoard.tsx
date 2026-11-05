@@ -19,7 +19,8 @@ import {
   nextCaptain,
   nextToReveal,
   placedIds,
-  roundShots,
+  roundDrinks,
+  roundSips,
   seatsOff,
   trayPlayers,
   wrongCards,
@@ -33,12 +34,13 @@ import { useHaptic } from '../haptics';
 import { BoardCard } from './BoardCard';
 import { boardLayout, inRect, slotSpot, type Rect } from './boardLayout';
 import { DrinkSummaryModal, LockInConfirmModal } from './RoundDialogs';
-import { FlyingShot, ShotBadge } from './ShotEffects';
+import { MugIcon } from '../icons';
+import { BigMoment, ChugBadge, Confetti, FlyingShot, GiveBadge, ShotBadge } from './ShotEffects';
 import { playSound } from '../sounds';
 
 interface Flight {
   key: string;
-  /** Whose shot counter this glass adds to when it lands */
+  /** Whose sip counter this glass adds to when it lands */
   target: string;
   delay: number;
 }
@@ -76,11 +78,11 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
   // to the captain. Normal: one each (just one if it's the captain's own card).
   // Heavy: one per seat off to the card, one to the captain (or, for the
   // captain's own card, one per seat off). Counters only go up when a glass
-  // lands. Shots already owed when this board opened (e.g. after resuming)
+  // lands. Sips already owed when this board opened (e.g. after resuming)
   // show straight away.
   const seenWrong = useRef(new Set(wrong));
   const [flights, setFlights] = useState<Flight[]>([]);
-  const [landed, setLanded] = useState<Record<string, number>>(() => roundShots(game, rule));
+  const [landed, setLanded] = useState<Record<string, number>>(() => roundSips(game, rule));
   useEffect(() => {
     if (!layout) return;
     const fresh = wrong.filter((id) => !seenWrong.current.has(id));
@@ -88,7 +90,7 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
     fresh.forEach((id) => seenWrong.current.add(id));
     haptic('impact');
     if (!drinking) {
-      setLanded(roundShots(game, rule));
+      setLanded(roundSips(game, rule));
       return;
     }
     const off = seatsOff(game);
@@ -106,7 +108,30 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
     setFlights((f) => [...f, ...glasses]);
   }, [wrong.join(','), layout]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Shot counters sit on each card's top-right corner; glasses fly in from the top centre.
+  // Heavy drinking endings, once every card is up: the captain chugs (all
+  // wrong) or hands out sips (all right). Plays after the last glasses land.
+  // If the round was already over when this board opened (resume), the
+  // badges show without the big moment.
+  const drinks = roundDrinks(game, rule);
+  const ending = drinks.chug ? 'chug' : drinks.gives > 0 ? 'perfect' : null;
+  const [finale, setFinale] = useState<'playing' | 'shown' | null>(() => (ending ? 'shown' : null));
+  useEffect(() => {
+    if (!ending || finale || flights.length > 0) return;
+    const t = setTimeout(() => {
+      setFinale('playing');
+      haptic('success');
+      playSound(ending === 'chug' ? 'wrong' : 'chime');
+    }, 350);
+    return () => clearTimeout(t);
+  }, [ending, finale, flights.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (finale !== 'playing') return;
+    const t = setTimeout(() => setFinale('shown'), 2300);
+    return () => clearTimeout(t);
+  }, [finale]);
+  const showEnding = drinking && finale !== null;
+
+  // Sip counters sit on each card's top-right corner; glasses fly in from the top centre.
   const slotOf = (id: string) => (layout ? layout.slots[game.slots.indexOf(id)] : undefined);
   const corner = (r: Rect) => ({ x: r.x + r.w - 6, y: r.y + 6 });
   const launch = layout ? { x: layout.scaleBar.w / 2, y: -20 } : { x: 0, y: 0 };
@@ -196,13 +221,36 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
             );
           })}
 
-          {/* Drinking mode: shot counters (1 on each wrong card, the captain's tally on theirs). */}
+          {/* Drinking mode: sip counters (1 on each wrong card, the captain's tally on theirs). */}
           {drinking &&
             !ranking &&
             Object.entries(landed).map(([id, n]) => {
               const r = slotOf(id);
-              return r && n > 0 ? <ShotBadge key={`shot-${id}`} {...corner(r)} count={n} /> : null;
+              if (showEnding && ending === 'chug' && id === drinks.chug) return null; // replaced by the chug badge
+              return r && n > 0 ? <ShotBadge key={`sip-${id}`} {...corner(r)} count={n} /> : null;
             })}
+          {showEnding && slotOf(lead.id) && (
+            ending === 'chug' ? (
+              <ChugBadge {...corner(slotOf(lead.id)!)} />
+            ) : (
+              <GiveBadge {...corner(slotOf(lead.id)!)} count={drinks.gives} />
+            )
+          )}
+          {drinking && finale === 'playing' && size && (
+            <>
+              {ending === 'perfect' && <Confetti width={size.w} height={size.h} />}
+              <BigMoment
+                title={ending === 'chug' ? 'Chug!' : 'Perfect!'}
+                subtitle={
+                  ending === 'chug'
+                    ? `Every card wrong. ${lead.name} chugs a glass`
+                    : `${lead.name} hands out ${drinks.gives} sips`
+                }
+                color={ending === 'chug' ? colors.red : colors.ice}
+                icon={ending === 'chug' ? <MugIcon color={colors.gold} size={56} /> : undefined}
+              />
+            </>
+          )}
           {drinking &&
             flights.map((f) => {
               const r = slotOf(f.target);
@@ -311,7 +359,7 @@ export function BoardButton({ game }: { game: PhoneGame }) {
           visible={summary}
           game={game}
           heavy={drinkMode === 'heavy'}
-          shots={roundShots(game, wrongRuleFor(drinkMode))}
+          drinks={roundDrinks(game, wrongRuleFor(drinkMode))}
           onBack={() => setSummary(false)}
           onNext={doNextRound}
         />

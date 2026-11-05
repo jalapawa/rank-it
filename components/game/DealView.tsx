@@ -1,13 +1,13 @@
 import { useState, type ReactNode } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { promptsById } from '../../content/deck';
 import { captain, currentDealPlayer, type PhoneGame } from '../../engine/round';
 import { usePhoneGame } from '../../store/phoneGame';
-import { colors, fonts, glow } from '../../theme';
+import { colors, fonts, glow, scaleGradient, scaleStops } from '../../theme';
 import { useHaptic } from '../haptics';
-import { ScaleBar } from '../ScaleBar';
 import { playSound } from '../sounds';
 
 /**
@@ -37,20 +37,35 @@ export function DealView({ game, header }: { game: PhoneGame; header: ReactNode 
           {isCaptain ? ' · captain' : ''}
         </Text>
         {prompt && (
-          <>
+          // The prompt card, with what 1 and 10 mean along its bottom edge.
+          <View style={styles.promptCard}>
             <Text style={styles.prompt} numberOfLines={2}>
               {prompt.text}
             </Text>
-            {/* What 1 and 10 mean for this prompt, so the number makes sense right away. */}
             <View style={styles.scale}>
-              <ScaleBar low={prompt.low} high={prompt.high} />
+              <Text style={styles.scaleNum}>1</Text>
+              <Text style={[styles.scaleLabel, { color: colors.onCardLow }]} numberOfLines={1}>
+                {prompt.low}
+              </Text>
+              <LinearGradient
+                colors={scaleGradient}
+                locations={scaleStops}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={styles.scaleBar}
+              />
+              <Text style={[styles.scaleLabel, { color: colors.onCardHigh, textAlign: 'right' }]} numberOfLines={1}>
+                {prompt.high}
+              </Text>
+              <Text style={styles.scaleNum}>10</Text>
             </View>
-          </>
+          </View>
         )}
         <Text style={styles.pass}>Pass the phone to</Text>
         <Text style={[styles.name, { color: player.color, textShadowColor: `${player.color}99` }]} numberOfLines={1}>
           {player.name}
         </Text>
+        <Text style={styles.note}>Everyone else, look away! Tap the circle to see or hide your number.</Text>
         <View style={styles.dashes}>
           {game.dealOrder.map((id, i) => (
             <View
@@ -119,26 +134,37 @@ const styles = StyleSheet.create({
   small: { fontFamily: fonts.bodySemi, fontSize: 12, letterSpacing: 0.6, color: colors.muted, textTransform: 'uppercase' },
   pass: { fontFamily: fonts.body, fontSize: 18, color: colors.muted },
   // This round's prompt, so everyone knows what their number means.
-  prompt: {
+  promptCard: {
     alignSelf: 'flex-start',
-    maxWidth: 380,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
+    width: 400,
+    maxWidth: '100%',
+    paddingHorizontal: 14,
+    paddingTop: 8,
+    paddingBottom: 9,
+    borderRadius: 14,
     backgroundColor: colors.card,
-    fontFamily: fonts.display,
-    fontSize: 14,
-    lineHeight: 18,
-    color: colors.cardInk,
+    gap: 7,
   },
+  prompt: { fontFamily: fonts.display, fontSize: 15, lineHeight: 19, color: colors.cardInk },
+  scale: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  scaleNum: { fontFamily: fonts.displayBold, fontSize: 11, color: colors.cardInk, opacity: 0.6 },
+  scaleLabel: {
+    maxWidth: '34%',
+    fontFamily: fonts.displayBold,
+    fontSize: 10,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+  },
+  scaleBar: { flex: 1, height: 5, borderRadius: 3 },
+  note: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.muted, maxWidth: 400 },
   name: {
     fontFamily: fonts.displayBold,
     fontSize: 56,
-    lineHeight: 62,
+    lineHeight: 74, // room for descenders (j, g, y) and the glow
+    marginVertical: -4,
     textShadowRadius: 24,
     textShadowOffset: { width: 0, height: 0 },
   },
-  scale: { maxWidth: 420, marginBottom: 4 },
   dashes: { flexDirection: 'row', gap: 8, marginTop: 6 },
   dash: { width: 22, height: 6, borderRadius: 3 },
   right: { width: 280, alignItems: 'center', gap: 20 },

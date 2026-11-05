@@ -331,23 +331,53 @@ export function wrongCards(game: PhoneGame, rule: WrongRule = 'order'): string[]
 }
 
 /**
- * Drinking mode: shots owed this round, per player id.
+ * Drinking mode: sips owed this round, per player id.
  *
  * Rule `order`: each wrong card's player drinks 1, and the captain drinks 1 per
  * wrong card. If the captain's own card is wrong, that counts once, not twice.
  *
- * Rule `exact` (heavy): each wrong player drinks as many shots as seats they're
+ * Rule `exact` (heavy): each wrong player drinks as many sips as seats they're
  * off by. The captain drinks 1 per other wrong player, plus their own seats off.
  */
-export function roundShots(game: PhoneGame, rule: WrongRule = 'order'): Record<string, number> {
+export function roundSips(game: PhoneGame, rule: WrongRule = 'order'): Record<string, number> {
   const wrong = wrongCards(game, rule);
   if (wrong.length === 0) return {};
   const cap = captain(game).id;
   const off = seatsOff(game);
-  const shots: Record<string, number> = {};
-  for (const id of wrong) if (id !== cap) shots[id] = rule === 'exact' ? off[id] : 1;
+  const sips: Record<string, number> = {};
+  for (const id of wrong) if (id !== cap) sips[id] = rule === 'exact' ? off[id] : 1;
   const others = wrong.filter((id) => id !== cap).length;
   const own = wrong.includes(cap) ? (rule === 'exact' ? off[cap] : 1) : 0;
-  shots[cap] = others + own;
-  return shots;
+  sips[cap] = others + own;
+  return sips;
+}
+
+/**
+ * Everything the captain owes or wins at the end of a round.
+ *
+ * Heavy drinking (rule `exact`) adds two endings once every card is face up:
+ * - every card on the board is wrong: instead of sips, the captain chugs a glass;
+ * - every card is right: the captain hands out 1 sip per player on the board.
+ */
+export interface RoundDrinks {
+  /** Sips per player id (the captain left out if they chug) */
+  sips: Record<string, number>;
+  /** Player id of a captain who has to chug, or null */
+  chug: string | null;
+  /** Sips the captain gets to hand out to anyone, or 0 */
+  gives: number;
+}
+
+export function roundDrinks(game: PhoneGame, rule: WrongRule = 'order'): RoundDrinks {
+  const sips = roundSips(game, rule);
+  if (rule !== 'exact' || !allRevealed(game)) return { sips, chug: null, gives: 0 };
+  const cap = captain(game).id;
+  const onBoard = placedIds(game).length;
+  const wrong = wrongCards(game, rule).length;
+  if (wrong === onBoard) {
+    const { [cap]: _skipped, ...rest } = sips;
+    return { sips: rest, chug: cap, gives: 0 };
+  }
+  if (wrong === 0) return { sips, chug: null, gives: onBoard };
+  return { sips, chug: null, gives: 0 };
 }

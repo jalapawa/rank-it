@@ -13,7 +13,8 @@ import {
   nextCaptain,
   correctSeats,
   nextToReveal,
-  roundShots,
+  roundDrinks,
+  roundSips,
   wrongCards,
   currentDealPlayer,
   roundReducer,
@@ -308,10 +309,10 @@ describe('wrong cards (revealed left to right)', () => {
     assert.deepEqual(wrongCards(board([2, 9, 5, 7], 2)), []); // 9 looks fine for now…
     assert.deepEqual(wrongCards(board([2, 9, 5, 7], 3)), ['p1']); // …until 5 shows it's out of place
   });
-  it('gives each wrong player 1 shot and the captain 1 per wrong card, own card counted once', () => {
-    assert.deepEqual(roundShots(board([2, 9, 5, 7], 4)), { p1: 1, p0: 1 });
-    assert.deepEqual(roundShots(board([4, 3, 2, 1], 4)), { p2: 1, p3: 1, p0: 3 }); // captain p0 wrong too: counted once
-    assert.deepEqual(roundShots(board([2, 4, 7, 9], 4)), {});
+  it('gives each wrong player 1 sip and the captain 1 per wrong card, own card counted once', () => {
+    assert.deepEqual(roundSips(board([2, 9, 5, 7], 4)), { p1: 1, p0: 1 });
+    assert.deepEqual(roundSips(board([4, 3, 2, 1], 4)), { p2: 1, p3: 1, p0: 3 }); // captain p0 wrong too: counted once
+    assert.deepEqual(roundSips(board([2, 4, 7, 9], 4)), {});
   });
   it('only counts placed cards when working out true seats', () => {
     // p3 sat out: 2, 9, 5 sorted is 2, 5, 9
@@ -341,10 +342,25 @@ describe('heavy drinking (exact seats)', () => {
   });
   it('gives each wrong player their seats off, the captain 1 per wrong player', () => {
     // captain p0 is home; p1 is 2 off, p2 and p3 are 1 off
-    assert.deepEqual(roundShots(board([2, 9, 5, 7], 4), 'exact'), { p1: 2, p2: 1, p3: 1, p0: 3 });
+    assert.deepEqual(roundSips(board([2, 9, 5, 7], 4), 'exact'), { p1: 2, p2: 1, p3: 1, p0: 3 });
   });
   it("adds the captain's own seats off when their card is wrong", () => {
     // 9, 2, 5, 7 sorted is 2, 5, 7, 9: captain p0 is 3 off, everyone else 1 off
-    assert.deepEqual(roundShots(board([9, 2, 5, 7], 4), 'exact'), { p1: 1, p2: 1, p3: 1, p0: 6 });
+    assert.deepEqual(roundSips(board([9, 2, 5, 7], 4), 'exact'), { p1: 1, p2: 1, p3: 1, p0: 6 });
+  });
+  it('makes the captain chug instead of sipping when every card is wrong', () => {
+    // 4, 3, 2, 1: every card is off its true seat
+    const d = roundDrinks(board([4, 3, 2, 1], 4), 'exact');
+    assert.equal(d.chug, 'p0');
+    assert.deepEqual(d.sips, { p1: 1, p2: 1, p3: 3 });
+    assert.equal(d.gives, 0);
+  });
+  it('lets the captain hand out 1 sip per player after a perfect round', () => {
+    assert.deepEqual(roundDrinks(board([2, 4, 7, 9], 4), 'exact'), { sips: {}, chug: null, gives: 4 });
+  });
+  it('only decides chug or perfect once every card is up, and never outside heavy mode', () => {
+    assert.equal(roundDrinks(board([2, 4, 7, 9], 3), 'exact').gives, 0);
+    assert.equal(roundDrinks(board([4, 3, 2, 1], 3), 'exact').chug, null);
+    assert.deepEqual(roundDrinks(board([2, 4, 7, 9], 4)), { sips: {}, chug: null, gives: 0 });
   });
 });
