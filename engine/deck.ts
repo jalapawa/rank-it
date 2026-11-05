@@ -1,10 +1,31 @@
-import type { DeckFilter, Prompt } from './types';
+import { defaultRng } from './random';
+import { shuffle, weightedShuffle } from './shuffle';
+import { SUPER_SPICE, type DeckFilter, type Prompt, type Rng, type Spice } from './types';
 
-/** Settings decide which prompts may enter the shuffle at all. */
+/**
+ * Settings decide which prompts may enter the shuffle at all.
+ * Normal levels: everything up to that level (never super wild).
+ * Super spicy: spicy, wild and super wild only.
+ */
 export function filterDeck(prompts: readonly Prompt[], filter: DeckFilter): Prompt[] {
-  return prompts.filter(
-    (p) => p.spice <= filter.maxSpice && (filter.includeActing || p.kind !== 'act'),
-  );
+  const allowed =
+    filter.maxSpice === SUPER_SPICE ? (s: Spice) => s >= 3 : (s: Spice) => s <= filter.maxSpice && s !== SUPER_SPICE;
+  return prompts.filter((p) => allowed(p.spice) && (filter.includeActing || p.kind !== 'act'));
+}
+
+/** In super spicy mode, how often each level comes up relative to the others. */
+export const SUPER_WEIGHTS: Record<Spice, number> = { 1: 0, 2: 0, 3: 1, 4: 3, 5: 3 };
+
+/**
+ * A shuffled deck (prompt ids) for these settings. Normally every order is
+ * equally likely; in super spicy mode wild and super wild prompts are pulled
+ * towards the front, so spicy ones come up more rarely.
+ */
+export function buildDeck(prompts: readonly Prompt[], filter: DeckFilter, rng: Rng = defaultRng): string[] {
+  const allowed = filterDeck(prompts, filter);
+  const ordered =
+    filter.maxSpice === SUPER_SPICE ? weightedShuffle(allowed, (p) => SUPER_WEIGHTS[p.spice], rng) : shuffle(allowed, rng);
+  return ordered.map((p) => p.id);
 }
 
 const KINDS = new Set(['talk', 'act', 'finish']);
@@ -26,7 +47,7 @@ export function validateDeck(prompts: readonly unknown[]): string[] {
       if (typeof p[field] !== 'string' || !(p[field] as string).trim()) problems.push(`${where}: empty ${field}`);
     }
     if (!KINDS.has(p.kind as string)) problems.push(`${where}: kind must be talk, act or finish`);
-    if (![1, 2, 3, 4].includes(p.spice as number)) problems.push(`${where}: spice must be 1, 2, 3 or 4`);
+    if (![1, 2, 3, 4, 5].includes(p.spice as number)) problems.push(`${where}: spice must be 1 to 5`);
   });
   return problems;
 }

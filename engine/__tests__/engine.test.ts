@@ -6,10 +6,10 @@ import assert from 'node:assert/strict';
 import deckJson from '../../content/deck.en.json';
 import { cardModeReducer, initialCardMode, isLastCard } from '../cardMode';
 import { dealNumbers, nextCaptainIndex } from '../deal';
-import { filterDeck, validateDeck } from '../deck';
+import { buildDeck, filterDeck, validateDeck } from '../deck';
 import { seededRng } from '../random';
 import { reshuffleAvoiding, shuffle } from '../shuffle';
-import type { Prompt } from '../types';
+import type { Prompt, Spice } from '../types';
 
 const deck = deckJson as Prompt[];
 
@@ -91,5 +91,38 @@ describe('dealNumbers', () => {
   it('rotates the captain and wraps around', () => {
     assert.equal(nextCaptainIndex(2, 3), 0);
     assert.equal(nextCaptainIndex(0, 3), 1);
+  });
+});
+
+describe('super spicy mode', () => {
+  const p = (id: string, spice: Spice): Prompt => ({ id, text: id, low: 'l', high: 'h', kind: 'talk', spice });
+  const all = [p('m', 1), p('md', 2), p('s', 3), p('w', 4), p('x', 5)];
+
+  it('keeps super wild prompts out of every normal level', () => {
+    for (const maxSpice of [1, 2, 3, 4] as Spice[]) {
+      assert.ok(!filterDeck(all, { maxSpice, includeActing: true }).some((q) => q.spice === 5));
+    }
+    assert.deepEqual(
+      filterDeck(all, { maxSpice: 4, includeActing: true }).map((q) => q.id),
+      ['m', 'md', 's', 'w'],
+    );
+  });
+  it('only allows spicy, wild and super wild in super spicy mode', () => {
+    assert.deepEqual(
+      filterDeck(all, { maxSpice: 5, includeActing: true }).map((q) => q.id),
+      ['s', 'w', 'x'],
+    );
+  });
+  it('puts spicy prompts first much less often than wild ones', () => {
+    const many = [...Array.from({ length: 10 }, (_, i) => p(`s${i}`, 3)), ...Array.from({ length: 10 }, (_, i) => p(`w${i}`, 4))];
+    const rng = seededRng(3);
+    let spicyFirst = 0;
+    for (let i = 0; i < 400; i++) if (buildDeck(many, { maxSpice: 5, includeActing: true }, rng)[0].startsWith('s')) spicyFirst++;
+    // weights 1 vs 3 with ten of each: a spicy card should lead about a quarter of the time
+    assert.ok(spicyFirst > 60 && spicyFirst < 150, `spicy first ${spicyFirst} of 400`);
+  });
+  it('still includes every allowed prompt exactly once', () => {
+    const d = buildDeck(all, { maxSpice: 5, includeActing: true }, seededRng(1));
+    assert.deepEqual([...d].sort(), ['s', 'w', 'x']);
   });
 });

@@ -1,9 +1,11 @@
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { DrinkToggle } from '../components/DrinkToggle';
+import { FireBorder } from '../components/FireBorder';
 import { CardsIcon, GearIcon, PhoneIcon } from '../components/icons';
 import { SpiceFlames } from '../components/SpiceFlames';
 import { IconButton, ModeButton, Screen } from '../components/ui';
@@ -19,8 +21,11 @@ export default function Home() {
   const drinking = useSettings((s) => s.drinking);
   const setDrinking = useSettings((s) => s.setDrinking);
   const savedGame = usePhoneGame((s) => s.game);
+  // Set while the super spicy unlock burns around the screen.
+  const [fire, setFire] = useState<number | null>(null);
 
   return (
+    <View style={styles.root}>
     <Screen style={styles.screen}>
       <View style={styles.left}>
         <View>
@@ -44,6 +49,11 @@ export default function Home() {
               if (haptics) void Haptics.selectionAsync();
               playSound('tap');
               setSpice(level);
+            }}
+            onSuper={() => {
+              playSound('swipe');
+              setSpice(5);
+              setFire(Date.now());
             }}
           />
           <DrinkToggle
@@ -91,10 +101,14 @@ export default function Home() {
         </View>
       </View>
     </Screen>
+      {/* Outside the padded screen, so the flames reach the very edges. */}
+      {fire !== null && <FireBorder key={fire} onDone={() => setFire(null)} />}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   screen: { flexDirection: 'row', alignItems: 'center', gap: 40 },
   left: { flex: 1, gap: 14 },
   right: { width: 350, gap: 16 },
