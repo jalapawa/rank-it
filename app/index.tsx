@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -6,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { DrinkToggle } from '../components/DrinkToggle';
 import { FireBorder } from '../components/FireBorder';
+import { useHaptic } from '../components/haptics';
 import { CardsIcon, GearIcon, PhoneIcon } from '../components/icons';
 import { SpiceFlames } from '../components/SpiceFlames';
 import { IconButton, ModeButton, Screen } from '../components/ui';
@@ -17,7 +17,7 @@ import { playSound } from '../components/sounds';
 export default function Home() {
   const spice = useSettings((s) => s.spice);
   const setSpice = useSettings((s) => s.setSpice);
-  const haptics = useSettings((s) => s.haptics);
+  const haptic = useHaptic();
   const drinking = useSettings((s) => s.drinking);
   const setDrinking = useSettings((s) => s.setDrinking);
   const savedGame = usePhoneGame((s) => s.game);
@@ -46,7 +46,7 @@ export default function Home() {
           <SpiceFlames
             value={spice}
             onChange={(level) => {
-              if (haptics) void Haptics.selectionAsync();
+              haptic('select');
               playSound('tap');
               setSpice(level);
             }}
@@ -59,7 +59,7 @@ export default function Home() {
           <DrinkToggle
             value={drinking}
             onChange={(mode) => {
-              if (haptics) void (mode === 'heavy' ? Haptics.notificationAsync() : Haptics.selectionAsync());
+              haptic(mode === 'heavy' ? 'success' : 'select');
               playSound(mode === 'off' ? 'tap' : 'shot');
               setDrinking(mode);
             }}

@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -13,13 +12,14 @@ import { useCardMode } from '../store/cardMode';
 import { useSettings } from '../store/settings';
 import { colors, fonts, spiceNames } from '../theme';
 import { playSound } from '../components/sounds';
+import { useHaptic } from '../components/haptics';
 
 const KIND_LABEL: Record<PromptKind, string> = { talk: 'Talk', act: 'Act', finish: 'Finish the sentence' };
 
 export default function CardMode() {
   const spice = useSettings((s) => s.spice);
   const includeActing = useSettings((s) => s.includeActing);
-  const haptics = useSettings((s) => s.haptics);
+  const haptic = useHaptic();
   const game = useCardMode((s) => s.game);
   const start = useCardMode((s) => s.start);
   const next = useCardMode((s) => s.next);
@@ -38,7 +38,7 @@ export default function CardMode() {
   const goNext = () => {
     if (busy.current || !prompt) return;
     busy.current = true;
-    if (haptics) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    haptic('light');
     Animated.timing(slide, { toValue: 1, duration: 140, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(
       () => {
         next();
