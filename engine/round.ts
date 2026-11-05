@@ -146,8 +146,12 @@ export function roundReducer(game: PhoneGame | null, action: RoundAction): Phone
     }
 
     case 'lockIn': {
-      if (game.phase !== 'rank' || !allPlaced(game)) return game;
-      return { ...game, phase: 'reveal' };
+      if (!canLockIn(game)) return game;
+      // Cards left in the tray sit this round out. The placed ones close up
+      // to the left (keeping their order), so seat i is simply slot i.
+      const placed = placedIds(game);
+      const slots = game.slots.map((_, i) => placed[i] ?? null);
+      return { ...game, phase: 'reveal', slots };
     }
 
     case 'reveal': {
@@ -220,6 +224,19 @@ export function currentDealPlayer(game: PhoneGame): Player | undefined {
 
 export const allPlaced = (game: PhoneGame): boolean => game.slots.length > 0 && game.slots.every((s) => s !== null);
 
+/** Fewest cards on the board for a ranking to mean anything. */
+export const MIN_PLACED = 2;
+
+/** Player ids on the board, left to right (empty slots skipped). */
+export const placedIds = (game: PhoneGame): string[] => game.slots.filter((id): id is string => id !== null);
+
+/** Lock-in works with some cards still in the tray (say someone stepped out), as long as 2 are placed. */
+export const canLockIn = (game: PhoneGame): boolean => game.phase === 'rank' && placedIds(game).length >= MIN_PLACED;
+
+/** True once every card on the board is face up. */
+export const allRevealed = (game: PhoneGame): boolean =>
+  game.phase === 'reveal' && game.revealed.length >= placedIds(game).length;
+
 /** Players not yet in a slot, in seating order. */
 export const trayPlayers = (game: PhoneGame): Player[] => game.players.filter((p) => !game.slots.includes(p.id));
 
@@ -259,7 +276,7 @@ export function nextToReveal(game: PhoneGame): string | undefined {
  * still face down, since the app dealt them and knows them.
  */
 export function correctSeats(game: PhoneGame): Record<string, number> {
-  const placed = game.slots.filter((id): id is string => id !== null);
+  const placed = placedIds(game);
   const sorted = [...placed].sort((a, b) => game.numbers[a] - game.numbers[b]);
   const seats: Record<string, number> = {};
   sorted.forEach((id, seat) => {
@@ -269,24 +286,45 @@ export function correctSeats(game: PhoneGame): Record<string, number> {
 }
 
 /**
+ * How a card counts as wrong.
+ * - `order` (normal): only when the row visibly breaks, see below.
+ * - `exact` (heavy drinking): whenever a card isn't in the seat it truly belongs in.
+ */
+export type WrongRule = 'order' | 'exact';
+
+/** How many seats each revealed card is from where it truly belongs (0 = right seat). */
+export function seatsOff(game: PhoneGame): Record<string, number> {
+  const seats = correctSeats(game);
+  const off: Record<string, number> = {};
+  game.slots.slice(0, game.revealed.length).forEach((id, i) => {
+    if (id) off[id] = Math.abs(i - seats[id]);
+  });
+  return off;
+}
+
+/**
  * Which revealed cards are wrong, in the order they were marked.
  *
- * Cards are flipped left to right. Whenever a card comes out lower than the
- * card before it, the order is broken, and the blame goes to whichever of the
- * two sits further from where it truly belongs (see correctSeats). On a tie,
- * the newly flipped card is wrong. So the previous card can turn wrong after
- * the fact, when the next one is flipped.
+ * Rule `order`: cards are flipped left to right. Whenever a card comes out
+ * lower than the card before it, the order is broken, and the blame goes to
+ * whichever of the two sits further from where it truly belongs (see
+ * correctSeats). On a tie, the newly flipped card is wrong. So the previous
+ * card can turn wrong after the fact, when the next one is flipped.
  * E.g. 2, 9, 5, 7 sorted is 2, 5, 7, 9: when 5 is flipped (lower than 9),
  * 9 is two seats from home and 5 only one, so 9 is wrong.
+ *
+ * Rule `exact`: every revealed card that isn't in its true seat is wrong.
+ * E.g. 2, 9, 5, 7: 9, 5 and 7 are all wrong; only the 2 is home.
  */
-export function wrongCards(game: PhoneGame): string[] {
-  const seats = correctSeats(game);
-  const wrong: string[] = [];
+export function wrongCards(game: PhoneGame, rule: WrongRule = 'order'): string[] {
+  const off = seatsOff(game);
   const idAt = (i: number) => game.slots[i] as string;
-  const offBy = (i: number) => Math.abs(i - seats[idAt(i)]);
+  if (rule === 'exact') return game.slots.slice(0, game.revealed.length).filter((id): id is string => !!id && off[id] > 0);
+
+  const wrong: string[] = [];
   for (let i = 1; i < game.revealed.length; i++) {
     if (game.numbers[idAt(i)] >= game.numbers[idAt(i - 1)]) continue; // still in order
-    const blamed = offBy(i) >= offBy(i - 1) ? i : i - 1;
+    const blamed = off[idAt(i)] >= off[idAt(i - 1)] ? i : i - 1;
     if (!wrong.includes(idAt(blamed))) wrong.push(idAt(blamed));
   }
   return wrong;
@@ -294,15 +332,22 @@ export function wrongCards(game: PhoneGame): string[] {
 
 /**
  * Drinking mode: shots owed this round, per player id.
- * Each wrong card's player drinks 1, and the captain drinks 1 per wrong card.
- * If the captain's own card is wrong, that counts once, not twice.
+ *
+ * Rule `order`: each wrong card's player drinks 1, and the captain drinks 1 per
+ * wrong card. If the captain's own card is wrong, that counts once, not twice.
+ *
+ * Rule `exact` (heavy): each wrong player drinks as many shots as seats they're
+ * off by. The captain drinks 1 per other wrong player, plus their own seats off.
  */
-export function roundShots(game: PhoneGame): Record<string, number> {
-  const wrong = wrongCards(game);
+export function roundShots(game: PhoneGame, rule: WrongRule = 'order'): Record<string, number> {
+  const wrong = wrongCards(game, rule);
   if (wrong.length === 0) return {};
   const cap = captain(game).id;
+  const off = seatsOff(game);
   const shots: Record<string, number> = {};
-  for (const id of wrong) if (id !== cap) shots[id] = 1;
-  shots[cap] = wrong.length;
+  for (const id of wrong) if (id !== cap) shots[id] = rule === 'exact' ? off[id] : 1;
+  const others = wrong.filter((id) => id !== cap).length;
+  const own = wrong.includes(cap) ? (rule === 'exact' ? off[cap] : 1) : 0;
+  shots[cap] = others + own;
   return shots;
 }

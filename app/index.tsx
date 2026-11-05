@@ -3,12 +3,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { CardsIcon, GearIcon, PhoneIcon, ShotIcon } from '../components/icons';
+import { DrinkToggle } from '../components/DrinkToggle';
+import { CardsIcon, GearIcon, PhoneIcon } from '../components/icons';
 import { SpiceFlames } from '../components/SpiceFlames';
 import { IconButton, ModeButton, Screen } from '../components/ui';
 import { usePhoneGame } from '../store/phoneGame';
 import { useSettings } from '../store/settings';
-import { colors, fonts, glow, scaleGradient, scaleStops } from '../theme';
+import { colors, fonts, scaleGradient, scaleStops } from '../theme';
 import { playSound } from '../components/sounds';
 
 export default function Home() {
@@ -45,19 +46,14 @@ export default function Home() {
               setSpice(level);
             }}
           />
-          <Pressable
-            onPress={() => {
-              if (haptics) void Haptics.selectionAsync();
-              playSound(drinking ? 'tap' : 'shot');
-              setDrinking(!drinking);
+          <DrinkToggle
+            value={drinking}
+            onChange={(mode) => {
+              if (haptics) void (mode === 'heavy' ? Haptics.notificationAsync() : Haptics.selectionAsync());
+              playSound(mode === 'off' ? 'tap' : 'shot');
+              setDrinking(mode);
             }}
-            accessibilityRole="switch"
-            accessibilityLabel="Drinking game"
-            accessibilityState={{ checked: drinking }}
-            style={[styles.drink, drinking && styles.drinkOn]}
-          >
-            <ShotIcon color={drinking ? colors.gold : '#4A4580'} filled={drinking} />
-          </Pressable>
+          />
         </View>
       </View>
       <View style={styles.right}>
@@ -103,17 +99,6 @@ const styles = StyleSheet.create({
   left: { flex: 1, gap: 14 },
   right: { width: 350, gap: 16 },
   bottomRow: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 10 },
-  drink: {
-    width: 52,
-    height: 44,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  drinkOn: { borderColor: colors.gold, boxShadow: glow(colors.gold, 14, '59') },
   resume: {
     flex: 1,
     height: 46,

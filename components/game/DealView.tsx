@@ -7,6 +7,7 @@ import { captain, currentDealPlayer, type PhoneGame } from '../../engine/round';
 import { usePhoneGame } from '../../store/phoneGame';
 import { colors, fonts, glow } from '../../theme';
 import { useHaptic } from '../haptics';
+import { ScaleBar } from '../ScaleBar';
 import { playSound } from '../sounds';
 
 /**
@@ -36,15 +37,20 @@ export function DealView({ game, header }: { game: PhoneGame; header: ReactNode 
           {isCaptain ? ' · captain' : ''}
         </Text>
         {prompt && (
-          <Text style={styles.prompt} numberOfLines={2}>
-            {prompt.text}
-          </Text>
+          <>
+            <Text style={styles.prompt} numberOfLines={2}>
+              {prompt.text}
+            </Text>
+            {/* What 1 and 10 mean for this prompt, so the number makes sense right away. */}
+            <View style={styles.scale}>
+              <ScaleBar low={prompt.low} high={prompt.high} />
+            </View>
+          </>
         )}
         <Text style={styles.pass}>Pass the phone to</Text>
         <Text style={[styles.name, { color: player.color, textShadowColor: `${player.color}99` }]} numberOfLines={1}>
           {player.name}
         </Text>
-        <Text style={styles.note}>Everyone else, look away. Tap the circle to see your number, tap again to hide it.</Text>
         <View style={styles.dashes}>
           {game.dealOrder.map((id, i) => (
             <View
@@ -127,12 +133,12 @@ const styles = StyleSheet.create({
   },
   name: {
     fontFamily: fonts.displayBold,
-    fontSize: 64,
-    lineHeight: 70,
+    fontSize: 56,
+    lineHeight: 62,
     textShadowRadius: 24,
     textShadowOffset: { width: 0, height: 0 },
   },
-  note: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.muted, maxWidth: 320 },
+  scale: { maxWidth: 420, marginBottom: 4 },
   dashes: { flexDirection: 'row', gap: 8, marginTop: 6 },
   dash: { width: 22, height: 6, borderRadius: 3 },
   right: { width: 280, alignItems: 'center', gap: 20 },
