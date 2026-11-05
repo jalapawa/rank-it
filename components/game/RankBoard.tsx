@@ -12,28 +12,35 @@ import Animated, {
 
 import {
   allPlaced,
+  allRevealed as everyCardUp,
+  canLockIn,
   captain,
   correctSeats,
   nextCaptain,
   nextToReveal,
-  roundShots,
+  placedIds,
+  roundDrinks,
+  roundSips,
+  seatsOff,
   trayPlayers,
   wrongCards,
   type PhoneGame,
 } from '../../engine/round';
 import type { Prompt } from '../../engine/types';
 import { usePhoneGame } from '../../store/phoneGame';
-import { useSettings } from '../../store/settings';
+import { useSettings, wrongRuleFor } from '../../store/settings';
 import { colors, fonts, glow, scaleGradient, scaleStops } from '../../theme';
 import { useHaptic } from '../haptics';
 import { BoardCard } from './BoardCard';
 import { boardLayout, inRect, slotSpot, type Rect } from './boardLayout';
-import { FlyingShot, ShotBadge } from './ShotEffects';
+import { DrinkSummaryModal, LockInConfirmModal } from './RoundDialogs';
+import { MugIcon } from '../icons';
+import { BigMoment, ChugBadge, Confetti, FlyingShot, GiveBadge, ShotBadge } from './ShotEffects';
 import { playSound } from '../sounds';
 
 interface Flight {
   key: string;
-  /** Whose shot counter this glass adds to when it lands */
+  /** Whose sip counter this glass adds to when it lands */
   target: string;
   delay: number;
 }
@@ -51,24 +58,31 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
   const layout = useMemo(() => (size ? boardLayout(size.w, size.h, count) : null), [size, count]);
   const ranking = game.phase === 'rank';
   const tray = trayPlayers(game);
-  const drinking = useSettings((s) => s.drinking);
+  const drinkMode = useSettings((s) => s.drinking);
+  const drinking = drinkMode !== 'off';
+  // Heavy drinking judges every card by its exact seat (see engine/round.ts).
+  const rule = wrongRuleFor(drinkMode);
 
   // Wrong cards are derived from the game state (see engine/round.ts).
-  const wrong = wrongCards(game);
+  const wrong = wrongCards(game, rule);
   const lead = captain(game);
+  const onBoard = placedIds(game).length;
+  const satOut = count - onBoard;
 
   const next = nextToReveal(game);
   // Once every card is up, wrong cards show the seat they belonged in.
-  const allRevealed = game.phase === 'reveal' && !next;
+  const allRevealed = everyCardUp(game);
   const seats = allRevealed ? correctSeats(game) : {};
 
-  // Drinking mode: for each newly wrong card, one glass flies in to that card
-  // and one to the captain (just one if it's the captain's own card). Counters
-  // only go up when a glass lands. Shots that were already owed when this
-  // board opened (e.g. after resuming) show straight away.
+  // Drinking mode: for each newly wrong card, glasses fly in to that card and
+  // to the captain. Normal: one each (just one if it's the captain's own card).
+  // Heavy: one per seat off to the card, one to the captain (or, for the
+  // captain's own card, one per seat off). Counters only go up when a glass
+  // lands. Sips already owed when this board opened (e.g. after resuming)
+  // show straight away.
   const seenWrong = useRef(new Set(wrong));
   const [flights, setFlights] = useState<Flight[]>([]);
-  const [landed, setLanded] = useState<Record<string, number>>(() => roundShots(game));
+  const [landed, setLanded] = useState<Record<string, number>>(() => roundSips(game, rule));
   useEffect(() => {
     if (!layout) return;
     const fresh = wrong.filter((id) => !seenWrong.current.has(id));
@@ -76,18 +90,48 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
     fresh.forEach((id) => seenWrong.current.add(id));
     haptic('impact');
     if (!drinking) {
-      setLanded(roundShots(game));
+      setLanded(roundSips(game, rule));
       return;
     }
+    const off = seatsOff(game);
     const glasses: Flight[] = [];
+    const STAGGER = 140;
     for (const id of fresh) {
-      if (id !== lead.id) glasses.push({ key: `${game.round}-${id}-card`, target: id, delay: 0 });
-      glasses.push({ key: `${game.round}-${id}-captain`, target: lead.id, delay: id === lead.id ? 0 : 180 });
+      const own = rule === 'exact' ? off[id] : 1; // glasses for this card
+      if (id === lead.id) {
+        for (let k = 0; k < own; k++) glasses.push({ key: `${game.round}-${id}-own-${k}`, target: id, delay: k * STAGGER });
+      } else {
+        for (let k = 0; k < own; k++) glasses.push({ key: `${game.round}-${id}-card-${k}`, target: id, delay: k * STAGGER });
+        glasses.push({ key: `${game.round}-${id}-captain`, target: lead.id, delay: own * STAGGER + 180 });
+      }
     }
     setFlights((f) => [...f, ...glasses]);
   }, [wrong.join(','), layout]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Shot counters sit on each card's top-right corner; glasses fly in from the top centre.
+  // Heavy drinking endings, once every card is up: the captain chugs (all
+  // wrong) or hands out sips (all right). Plays after the last glasses land.
+  // If the round was already over when this board opened (resume), the
+  // badges show without the big moment.
+  const drinks = roundDrinks(game, rule);
+  const ending = drinks.chug ? 'chug' : drinks.gives > 0 ? 'perfect' : null;
+  const [finale, setFinale] = useState<'playing' | 'shown' | null>(() => (ending ? 'shown' : null));
+  useEffect(() => {
+    if (!ending || finale || flights.length > 0) return;
+    const t = setTimeout(() => {
+      setFinale('playing');
+      haptic('success');
+      playSound(ending === 'chug' ? 'wrong' : 'chime');
+    }, 350);
+    return () => clearTimeout(t);
+  }, [ending, finale, flights.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (finale !== 'playing') return;
+    const t = setTimeout(() => setFinale('shown'), 2300);
+    return () => clearTimeout(t);
+  }, [finale]);
+  const showEnding = drinking && finale !== null;
+
+  // Sip counters sit on each card's top-right corner; glasses fly in from the top centre.
   const slotOf = (id: string) => (layout ? layout.slots[game.slots.indexOf(id)] : undefined);
   const corner = (r: Rect) => ({ x: r.x + r.w - 6, y: r.y + 6 });
   const launch = layout ? { x: layout.scaleBar.w / 2, y: -20 } : { x: 0, y: 0 };
@@ -128,7 +172,8 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
             <View style={[styles.revealInfo, rectStyle(layout.trayArea)]}>
               <Text style={styles.revealTitle}>{next ? 'Tap the glowing card' : 'All revealed'}</Text>
               <Text style={styles.revealCount}>
-                {game.revealed.length} of {count} revealed
+                {game.revealed.length} of {onBoard} revealed
+                {satOut > 0 ? ` · ${satOut} sat out` : ''}
               </Text>
             </View>
           )}
@@ -144,6 +189,7 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
 
           {game.players.map((player) => {
             const slot = game.slots.indexOf(player.id);
+            if (!ranking && slot < 0) return null; // left in the tray at lock-in: sits this round out
             const home = slot >= 0 ? slotSpot(layout.slots[slot]) : layout.traySpot(tray.indexOf(player), tray.length);
             const faceUp = game.revealed.includes(player.id);
             return (
@@ -165,7 +211,7 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
                     ? () => {
                         haptic('impact');
                         // Buzzer if this flip marks any card wrong (this one or the one before).
-                        const after = wrongCards({ ...game, revealed: [...game.revealed, player.id] });
+                        const after = wrongCards({ ...game, revealed: [...game.revealed, player.id] }, rule);
                         playSound(after.length > wrong.length ? 'wrong' : 'reveal');
                         reveal(player.id);
                       }
@@ -175,13 +221,36 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
             );
           })}
 
-          {/* Drinking mode: shot counters (1 on each wrong card, the captain's tally on theirs). */}
+          {/* Drinking mode: sip counters (1 on each wrong card, the captain's tally on theirs). */}
           {drinking &&
             !ranking &&
             Object.entries(landed).map(([id, n]) => {
               const r = slotOf(id);
-              return r && n > 0 ? <ShotBadge key={`shot-${id}`} {...corner(r)} count={n} /> : null;
+              if (showEnding && ending === 'chug' && id === drinks.chug) return null; // replaced by the chug badge
+              return r && n > 0 ? <ShotBadge key={`sip-${id}`} {...corner(r)} count={n} /> : null;
             })}
+          {showEnding && slotOf(lead.id) && (
+            ending === 'chug' ? (
+              <ChugBadge {...corner(slotOf(lead.id)!)} />
+            ) : (
+              <GiveBadge {...corner(slotOf(lead.id)!)} count={drinks.gives} />
+            )
+          )}
+          {drinking && finale === 'playing' && size && (
+            <>
+              {ending === 'perfect' && <Confetti width={size.w} height={size.h} />}
+              <BigMoment
+                title={ending === 'chug' ? 'Chug!' : 'Perfect!'}
+                subtitle={
+                  ending === 'chug'
+                    ? `Every card wrong. ${lead.name} chugs a glass`
+                    : `${lead.name} hands out ${drinks.gives} sips`
+                }
+                color={ending === 'chug' ? colors.red : colors.ice}
+                icon={ending === 'chug' ? <MugIcon color={colors.gold} size={56} /> : undefined}
+              />
+            </>
+          )}
           {drinking &&
             flights.map((f) => {
               const r = slotOf(f.target);
@@ -207,46 +276,95 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
   );
 }
 
-/** Lock in (while ranking) or Next round (after lock-in). Lives in the banner row. */
+/**
+ * Lock in (while ranking) or Next round (after the reveal). Lives in the banner row.
+ * Lock in works with cards still in the tray, after a confirm. Next round only
+ * unlocks once every card is face up, and in drinking mode shows who drinks first.
+ */
 export function BoardButton({ game }: { game: PhoneGame }) {
   const lockIn = usePhoneGame((s) => s.lockIn);
   const nextRound = usePhoneGame((s) => s.nextRound);
+  const drinkMode = useSettings((s) => s.drinking);
   const haptic = useHaptic();
+  const [confirming, setConfirming] = useState(false);
+  const [summary, setSummary] = useState(false);
+
+  const doLockIn = () => {
+    setConfirming(false);
+    haptic('success');
+    playSound('lock');
+    lockIn();
+  };
+  const doNextRound = () => {
+    setSummary(false);
+    playSound('chime');
+    nextRound();
+  };
 
   if (game.phase === 'rank') {
-    const ready = allPlaced(game);
+    const ready = canLockIn(game);
+    const full = allPlaced(game);
     const left = trayPlayers(game).length;
     return (
-      <Pressable
-        disabled={!ready}
-        onPress={() => {
-          haptic('success');
-          playSound('lock');
-          lockIn();
-        }}
-        accessibilityRole="button"
-        accessibilityState={{ disabled: !ready }}
-        style={({ pressed }) => [styles.button, ready ? styles.lockReady : styles.lockWaiting, pressed && { opacity: 0.8 }]}
-      >
-        <Text style={[styles.buttonText, { color: ready ? colors.ink : colors.muted }]}>
-          {ready ? 'Lock in' : `Lock in · ${left} left`}
-        </Text>
-      </Pressable>
+      <>
+        <Pressable
+          disabled={!ready}
+          onPress={() => {
+            if (full) return doLockIn();
+            haptic('impact');
+            setConfirming(true);
+          }}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !ready }}
+          style={({ pressed }) => [
+            styles.button,
+            full ? styles.lockReady : ready ? styles.lockPartial : styles.lockWaiting,
+            pressed && { opacity: 0.8 },
+          ]}
+        >
+          <Text style={[styles.buttonText, { color: ready ? colors.ink : colors.muted }]}>
+            {full ? 'Lock in' : `Lock in · ${left} left`}
+          </Text>
+        </Pressable>
+        <LockInConfirmModal
+          visible={confirming}
+          left={trayPlayers(game)}
+          onCancel={() => setConfirming(false)}
+          onConfirm={doLockIn}
+        />
+      </>
     );
   }
+
+  const done = everyCardUp(game);
   return (
-    <Pressable
-      onPress={() => {
-        playSound('chime');
-        nextRound();
-      }}
-      accessibilityRole="button"
-      style={({ pressed }) => [styles.button, styles.next, pressed && { opacity: 0.8 }]}
-    >
-      <Text style={[styles.buttonText, { color: colors.ink }]} numberOfLines={1}>
-        Next · {nextCaptain(game).name}
-      </Text>
-    </Pressable>
+    <>
+      <Pressable
+        disabled={!done}
+        onPress={() => {
+          if (drinkMode === 'off') return doNextRound();
+          haptic('impact');
+          setSummary(true);
+        }}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !done }}
+        style={({ pressed }) => [styles.button, done ? styles.next : styles.lockWaiting, pressed && { opacity: 0.8 }]}
+      >
+        <Text style={[styles.buttonText, { color: done ? colors.ink : colors.muted }]} numberOfLines={1}>
+          Next · {nextCaptain(game).name}
+        </Text>
+      </Pressable>
+      {drinkMode !== 'off' && (
+        <DrinkSummaryModal
+          visible={summary}
+          game={game}
+          heavy={drinkMode === 'heavy'}
+          drinks={roundDrinks(game, wrongRuleFor(drinkMode))}
+          onBack={() => setSummary(false)}
+          onNext={doNextRound}
+        />
+      )}
+    </>
   );
 }
 
@@ -349,6 +467,8 @@ const styles = StyleSheet.create({
   },
   lockReady: { backgroundColor: colors.red, borderColor: colors.red, boxShadow: glow(colors.red, 20, '73') },
   lockWaiting: { backgroundColor: colors.night, borderColor: colors.line },
+  // Some cards still in the tray: allowed, but asks first.
+  lockPartial: { backgroundColor: colors.night, borderColor: colors.red },
   next: { backgroundColor: colors.pink, borderColor: colors.pink, boxShadow: glow(colors.pink, 20, '73') },
   buttonText: { fontFamily: fonts.display, fontSize: 17, paddingHorizontal: 10 },
 });

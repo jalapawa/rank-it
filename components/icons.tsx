@@ -1,4 +1,5 @@
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { colors } from '../theme';
 
 interface IconProps {
   color: string;
@@ -71,6 +72,17 @@ export function ShotIcon({ color, size = 22, filled = false }: IconProps & { fil
     <Svg width={size} height={size} viewBox="0 0 24 24">
       {filled && <Path d="M6.6 9.5h10.8l-1.3 10.1a1.6 1.6 0 0 1-1.6 1.4H9.5a1.6 1.6 0 0 1-1.6-1.4z" fill={color} opacity={0.85} />}
       <Path stroke={color} {...stroke} d="M5 3.5h14l-2.2 16.2a1.6 1.6 0 0 1-1.6 1.3H8.8a1.6 1.6 0 0 1-1.6-1.3z" />
+    </Svg>
+  );
+}
+
+/** A beer mug with foam: the chug. */
+export function MugIcon({ color, size = 22 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M5.5 9h10v10.5a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5z" fill={color} opacity={0.85} />
+      <Path stroke={color} {...stroke} d="M5.5 9h10v10.5a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5zM15.5 11.5h2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-2" />
+      <Path fill={colors.ink} d="M4.8 9.6c-1.3-.3-1.6-2.6.2-3.1.2-1.9 2.6-2.6 3.7-1.2 1-1.6 3.8-1.3 4.2.6 1.7-.3 2.9 1.6 1.8 2.9-.3.5-.9.8-1.5.8z" />
     </Svg>
   );
 }
