@@ -113,13 +113,15 @@ export function SpiceFlames(props: { value: Spice; onChange: (s: Spice) => void;
 /** The secret level: one glowing, wobbling chili instead of the flames. Tap to go back to Wild. */
 function SuperChili({ onPress }: { onPress: () => void }) {
   const t = useT();
-  const t = useSharedValue(0);
+  const beat = useSharedValue(0);
   useEffect(() => {
-    t.value = withRepeat(withSequence(withTiming(1, { duration: 700 }), withTiming(0, { duration: 900 })), -1);
-    return () => cancelAnimation(t);
+    beat.value = withRepeat(withSequence(withTiming(1, { duration: 700 }), withTiming(0, { duration: 900 })), -1);
+    return () => cancelAnimation(beat);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const wobble = useAnimatedStyle(() => ({ transform: [{ rotate: `${(t.value - 0.5) * 14}deg` }, { scale: 1 + 0.08 * t.value }] }));
-  const pulse = useAnimatedStyle(() => ({ opacity: 0.45 + 0.55 * t.value }));
+  const wobble = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${(beat.value - 0.5) * 14}deg` }, { scale: 1 + 0.08 * beat.value }],
+  }));
+  const pulse = useAnimatedStyle(() => ({ opacity: 0.45 + 0.55 * beat.value }));
 
   return (
     <Pressable
