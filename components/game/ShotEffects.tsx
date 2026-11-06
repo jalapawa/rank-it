@@ -12,6 +12,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { useT } from '../../i18n';
 import { colors, fonts, glow } from '../../theme';
 import { MugIcon, ShotIcon } from '../icons';
 
@@ -82,6 +83,7 @@ export function FlyingShot(props: {
 
 /** Replaces the captain's sip counter when every card was wrong (heavy mode). */
 export function ChugBadge({ x, y }: { x: number; y: number }) {
+  const t = useT();
   const pop = useSharedValue(0);
   useEffect(() => {
     pop.value = withSequence(withTiming(1.5, { duration: 180 }), withSpring(1, { damping: 7, stiffness: 200 }));
@@ -90,13 +92,14 @@ export function ChugBadge({ x, y }: { x: number; y: number }) {
   return (
     <Animated.View style={[styles.badge, styles.chug, { left: x - 44, top: y - BADGE / 2 }, style]} pointerEvents="none">
       <MugIcon color={colors.gold} size={20} />
-      <Text style={[styles.badgeText, { color: colors.ink }]}>CHUG</Text>
+      <Text style={[styles.badgeText, { color: colors.ink }]}>{t.board.chugBadge}</Text>
     </Animated.View>
   );
 }
 
 /** On the captain's card after a perfect round (heavy mode): sips to hand out. */
 export function GiveBadge({ x, y, count }: { x: number; y: number; count: number }) {
+  const t = useT();
   const pop = useSharedValue(0);
   useEffect(() => {
     pop.value = withSequence(withTiming(1.4, { duration: 180 }), withSpring(1, { damping: 8, stiffness: 220 }));
@@ -104,7 +107,7 @@ export function GiveBadge({ x, y, count }: { x: number; y: number; count: number
   const style = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
   return (
     <Animated.View style={[styles.badge, styles.give, { left: x - 44, top: y - BADGE / 2 }, style]} pointerEvents="none">
-      <Text style={[styles.badgeText, { color: colors.ice }]}>gives {count}</Text>
+      <Text style={[styles.badgeText, { color: colors.ice }]}>{t.board.gives(count)}</Text>
       <ShotIcon color={colors.ice} size={16} filled />
     </Animated.View>
   );

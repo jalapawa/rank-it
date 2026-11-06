@@ -11,6 +11,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 
 import type { Player } from '../../engine/round';
+import { useT } from '../../i18n';
 import { colors, fonts, glow, numberRamp } from '../../theme';
 import { slotAt, type Rect, type Spot } from './boardLayout';
 
@@ -45,6 +46,7 @@ interface Props {
  * kept current; nothing is captured once and left to go stale.
  */
 export function BoardCard(props: Props) {
+  const t = useT();
   const { player, size, home, slots, hoverSlot } = props;
 
   // Live mirrors of props for the UI thread.
@@ -188,7 +190,7 @@ export function BoardCard(props: Props) {
           ]}
         >
           {props.wrong && (
-            <Text style={styles.wrongMark} accessibilityLabel="Wrong">
+            <Text style={styles.wrongMark} accessibilityLabel={t.board.wrong}>
               ✕
             </Text>
           )}
@@ -205,10 +207,10 @@ export function BoardCard(props: Props) {
             accessibilityRole="button"
             accessibilityLabel={
               props.faceUp
-                ? `${player.name}, number ${props.number}${props.wrong ? ', wrong' : ''}${
-                    props.belongsIn !== undefined ? `, belonged in seat ${props.belongsIn}` : ''
-                  }`
-                : `Reveal ${player.name}`
+                ? t.board.cardA11y(player.name, props.number) +
+                  (props.wrong ? t.board.wrongA11y : '') +
+                  (props.belongsIn !== undefined ? t.board.belongedA11y(props.belongsIn) : '')
+                : t.board.revealA11y(player.name)
             }
           />
         )}

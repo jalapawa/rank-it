@@ -28,6 +28,8 @@ export interface Prompt {
 export interface DeckFilter {
   maxSpice: Spice;
   includeActing: boolean;
+  /** Which language's deck to draw from ('en' if missing, e.g. games saved before languages existed). */
+  language?: string;
 }
 
 /** A random number generator returning values in [0, 1). Injectable so tests can be repeatable. */

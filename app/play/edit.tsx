@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { RosterEditor } from '../../components/RosterEditor';
 import { MIN_PLAYERS } from '../../engine/deal';
 import { captain, nextCaptainFor, upcomingPlayers } from '../../engine/round';
+import { useT } from '../../i18n';
 import { usePhoneGame } from '../../store/phoneGame';
 import { usePlayers } from '../../store/players';
 import { colors, fonts } from '../../theme';
@@ -14,6 +15,7 @@ import { colors, fonts } from '../../theme';
  * is; the new list takes over when the next round starts.
  */
 export default function EditPlayers() {
+  const t = useT();
   const game = usePhoneGame((s) => s.game);
   const roster = usePlayers((s) => s.roster);
   const setRoster = usePlayers((s) => s.setRoster);
@@ -41,10 +43,10 @@ export default function EditPlayers() {
 
   return (
     <RosterEditor
-      title="Players"
-      subtitle="Changes apply from the next round. The captain role carries on from the current captain in the new order."
+      title={t.roster.editTitle}
+      subtitle={t.roster.editSub}
       onBack={back}
-      badge={(p) => (p.id === next?.id ? 'Next' : p.id === current?.id ? 'Captain' : null)}
+      badge={(p) => (p.id === next?.id ? t.roster.badgeNext : p.id === current?.id ? t.roster.badgeCaptain : null)}
       footer={
         <Pressable
           disabled={!enough}
@@ -54,7 +56,7 @@ export default function EditPlayers() {
           style={({ pressed }) => [styles.button, !enough && styles.disabled, pressed && { opacity: 0.85 }]}
         >
           <Text style={[styles.text, !enough && { color: colors.muted }]}>
-            {enough ? 'Back to the game' : `Need at least ${MIN_PLAYERS}`}
+            {enough ? t.roster.backToGame : t.roster.needAtLeast(MIN_PLAYERS)}
           </Text>
         </Pressable>
       }

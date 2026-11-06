@@ -12,7 +12,8 @@ import Animated, {
 import Svg, { Path } from 'react-native-svg';
 
 import { SUPER_SPICE, type Spice } from '../engine/types';
-import { chili, colors, fonts, glow, spiceColors, spiceNames } from '../theme';
+import { useT } from '../i18n';
+import { chili, colors, fonts, glow, spiceColors } from '../theme';
 import { useHaptic } from './haptics';
 import { ChiliIcon, FLAME_PATH } from './icons';
 
@@ -32,6 +33,7 @@ const HOT_BORDER = chili.fire;
  */
 export function SpiceFlames(props: { value: Spice; onChange: (s: Spice) => void; onSuper: () => void }) {
   const { value, onChange, onSuper } = props;
+  const t = useT();
   const haptic = useHaptic();
 
   // Hold-to-unlock: the timer, a once-a-second buzz, and whether it fired
@@ -72,9 +74,11 @@ export function SpiceFlames(props: { value: Spice; onChange: (s: Spice) => void;
 
   const lit = spiceColors[value - 1];
   return (
-    <Animated.View style={[styles.box, shake]} accessibilityLabel="Spice level">
+    <Animated.View style={[styles.box, shake]} accessibilityLabel={t.spice.level}>
       <Animated.View pointerEvents="none" style={[styles.heat, heatGlow]} />
-      <Text style={styles.name}>{spiceNames[value - 1]}</Text>
+      <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit>
+        {t.spice.names[value - 1]}
+      </Text>
       {LEVELS.map((level) => {
         const on = level <= value;
         return (
@@ -86,7 +90,7 @@ export function SpiceFlames(props: { value: Spice; onChange: (s: Spice) => void;
               if (!fired.current) onChange(level);
             }}
             accessibilityRole="button"
-            accessibilityLabel={`Spice ${level} of 4, ${spiceNames[level - 1]}`}
+            accessibilityLabel={t.spice.flame(level, t.spice.names[level - 1])}
             accessibilityState={{ selected: level === value }}
             style={styles.flame}
           >
@@ -108,6 +112,7 @@ export function SpiceFlames(props: { value: Spice; onChange: (s: Spice) => void;
 
 /** The secret level: one glowing, wobbling chili instead of the flames. Tap to go back to Wild. */
 function SuperChili({ onPress }: { onPress: () => void }) {
+  const t = useT();
   const t = useSharedValue(0);
   useEffect(() => {
     t.value = withRepeat(withSequence(withTiming(1, { duration: 700 }), withTiming(0, { duration: 900 })), -1);
@@ -120,11 +125,11 @@ function SuperChili({ onPress }: { onPress: () => void }) {
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel="Spice: super wild. Tap to go back to wild"
+      accessibilityLabel={t.spice.superA11y}
       style={[styles.box, styles.superBox]}
     >
       <Animated.View pointerEvents="none" style={[styles.heat, pulse]} />
-      <Text style={styles.superName}>Super</Text>
+      <Text style={styles.superName}>{t.spice.superLabel}</Text>
       <Animated.View style={[styles.chili, wobble]}>
         <ChiliIcon size={30} />
       </Animated.View>

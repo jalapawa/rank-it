@@ -1,6 +1,7 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 
+import { useT } from '../../i18n';
 import { colors, fonts, glow } from '../../theme';
 
 /**
@@ -14,6 +15,7 @@ export function LeaveGameModal(props: {
   onPause: () => void;
   onEnd: () => void;
 }) {
+  const t = useT();
   return (
     <Modal
       visible={props.visible}
@@ -25,33 +27,31 @@ export function LeaveGameModal(props: {
     >
       <Animated.View entering={FadeIn.duration(160)} style={styles.backdrop}>
         {/* Tapping outside the panel also keeps playing. */}
-        <Pressable style={StyleSheet.absoluteFill} onPress={props.onKeepPlaying} accessibilityLabel="Keep playing" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={props.onKeepPlaying} accessibilityLabel={t.leave.keepPlaying} />
         <Animated.View entering={ZoomIn.duration(220)} style={styles.panel} accessibilityViewIsModal>
-          <Text style={styles.title}>Leave the game?</Text>
-          <Text style={styles.body}>
-            You're in round {props.round}. Pause to pick it up later from the home screen, or end it for good.
-          </Text>
+          <Text style={styles.title}>{t.leave.title}</Text>
+          <Text style={styles.body}>{t.leave.body(props.round)}</Text>
           <View style={styles.buttons}>
             <Pressable
               onPress={props.onKeepPlaying}
               accessibilityRole="button"
               style={({ pressed }) => [styles.button, styles.keep, pressed && styles.pressed]}
             >
-              <Text style={styles.buttonText}>Keep playing</Text>
+              <Text style={styles.buttonText}>{t.leave.keepPlaying}</Text>
             </Pressable>
             <Pressable
               onPress={props.onPause}
               accessibilityRole="button"
               style={({ pressed }) => [styles.button, styles.pause, pressed && styles.pressed]}
             >
-              <Text style={styles.buttonText}>Pause & go home</Text>
+              <Text style={styles.buttonText}>{t.leave.pause}</Text>
             </Pressable>
             <Pressable
               onPress={props.onEnd}
               accessibilityRole="button"
               style={({ pressed }) => [styles.button, styles.end, pressed && styles.pressed]}
             >
-              <Text style={[styles.buttonText, { color: colors.red }]}>End game</Text>
+              <Text style={[styles.buttonText, { color: colors.red }]}>{t.leave.end}</Text>
             </Pressable>
           </View>
         </Animated.View>

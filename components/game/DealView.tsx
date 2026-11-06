@@ -5,6 +5,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { promptsById } from '../../content/deck';
 import { captain, currentDealPlayer, type PhoneGame } from '../../engine/round';
+import { useT } from '../../i18n';
 import { usePhoneGame } from '../../store/phoneGame';
 import { colors, fonts, glow, scaleGradient, scaleStops } from '../../theme';
 import { useHaptic } from '../haptics';
@@ -16,6 +17,7 @@ import { playSound } from '../sounds';
  * starts hidden for the next person.
  */
 export function DealView({ game, header }: { game: PhoneGame; header: ReactNode }) {
+  const t = useT();
   const [shown, setShown] = useState(false);
   const [seen, setSeen] = useState(false);
   const dealNext = usePhoneGame((s) => s.dealNext);
@@ -33,8 +35,8 @@ export function DealView({ game, header }: { game: PhoneGame; header: ReactNode 
       <View style={styles.left}>
         {header}
         <Text style={styles.small}>
-          Round {game.round} · Player {game.dealt + 1} of {game.players.length}
-          {isCaptain ? ' · captain' : ''}
+          {t.deal.progress(game.round, game.dealt + 1, game.players.length)}
+          {isCaptain ? ` · ${t.common.captain}` : ''}
         </Text>
         {prompt && (
           // The prompt card, with what 1 and 10 mean along its bottom edge.
@@ -61,11 +63,11 @@ export function DealView({ game, header }: { game: PhoneGame; header: ReactNode 
             </View>
           </View>
         )}
-        <Text style={styles.pass}>Pass the phone to</Text>
+        <Text style={styles.pass}>{t.deal.passTo}</Text>
         <Text style={[styles.name, { color: player.color, textShadowColor: `${player.color}99` }]} numberOfLines={1}>
           {player.name}
         </Text>
-        <Text style={styles.note}>Everyone else, look away! Tap the circle to see or hide your number.</Text>
+        <Text style={styles.note}>{t.deal.note}</Text>
         <View style={styles.dashes}>
           {game.dealOrder.map((id, i) => (
             <View
@@ -87,7 +89,7 @@ export function DealView({ game, header }: { game: PhoneGame; header: ReactNode 
             setSeen(true);
           }}
           accessibilityRole="button"
-          accessibilityLabel={shown ? `Your number is ${number}. Tap to hide` : 'Tap to see your number'}
+          accessibilityLabel={shown ? t.deal.numberA11y(number) : t.deal.seeA11y}
           style={[styles.hold, { borderColor: player.color, boxShadow: glow(player.color, 28, '59') }]}
         >
           {shown ? (
@@ -104,7 +106,7 @@ export function DealView({ game, header }: { game: PhoneGame; header: ReactNode 
                 />
                 <Circle cx={12} cy={12} r={3} stroke={player.color} strokeWidth={1.6} fill="none" />
               </Svg>
-              <Text style={styles.holdText}>Tap to see</Text>
+              <Text style={styles.holdText}>{t.deal.tapToSee}</Text>
             </>
           )}
         </Pressable>
@@ -120,7 +122,7 @@ export function DealView({ game, header }: { game: PhoneGame; header: ReactNode 
           style={({ pressed }) => [styles.next, !seen && styles.nextDisabled, pressed && { opacity: 0.8 }]}
         >
           <Text style={[styles.nextText, !seen && { color: colors.muted }]}>
-            {last ? 'Got it · to the board' : 'Got it, next player'}
+            {last ? t.deal.toBoard : t.deal.nextPlayer}
           </Text>
         </Pressable>
       </View>

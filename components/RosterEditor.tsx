@@ -4,6 +4,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { MAX_PLAYERS } from '../engine/deal';
 import type { Player } from '../engine/round';
+import { useT } from '../i18n';
 import { usePlayers } from '../store/players';
 import { colors, fonts, glow } from '../theme';
 import { BackIcon } from './icons';
@@ -38,6 +39,7 @@ interface Props {
  * Reordering is tap-to-move: tap a player, then tap the seat they should take.
  */
 export function RosterEditor({ title, subtitle, onBack, footer, badge }: Props) {
+  const t = useT();
   const roster = usePlayers((s) => s.roster);
   const add = usePlayers((s) => s.add);
   const remove = usePlayers((s) => s.remove);
@@ -72,7 +74,7 @@ export function RosterEditor({ title, subtitle, onBack, footer, badge }: Props) 
       <View style={typing ? styles.leftTyping : styles.left}>
         {!typing && (
           <View style={styles.titleRow}>
-            <IconButton label="Back" onPress={onBack}>
+            <IconButton label={t.common.back} onPress={onBack}>
               <BackIcon color={colors.muted} />
             </IconButton>
             <Text style={styles.title}>{title}</Text>
@@ -81,7 +83,7 @@ export function RosterEditor({ title, subtitle, onBack, footer, badge }: Props) 
         {!typing && <Text style={styles.sub}>{subtitle}</Text>}
         {!typing && (
           <Text style={styles.label} nativeID="addPlayerLabel">
-            Add a player
+            {t.roster.addPlayer}
           </Text>
         )}
 
@@ -90,7 +92,7 @@ export function RosterEditor({ title, subtitle, onBack, footer, badge }: Props) 
             value={name}
             onChangeText={setName}
             onSubmitEditing={submit}
-            placeholder={full ? 'Table is full' : 'Name, then Enter'}
+            placeholder={full ? t.roster.tableFull : t.roster.namePlaceholder}
             placeholderTextColor={colors.muted}
             editable={!full}
             maxLength={14}
@@ -100,14 +102,14 @@ export function RosterEditor({ title, subtitle, onBack, footer, badge }: Props) 
             submitBehavior="submit" // Enter adds the name and keeps the keyboard open for the next one
             disableFullscreenUI
             accessibilityLabelledBy="addPlayerLabel"
-            accessibilityLabel="Player name"
+            accessibilityLabel={t.roster.playerName}
             style={styles.input}
           />
           <Pressable
             onPress={submit}
             disabled={full || !name.trim()}
             accessibilityRole="button"
-            accessibilityLabel="Add player"
+            accessibilityLabel={t.roster.addPlayerA11y}
             style={({ pressed }) => [styles.addButton, (full || !name.trim()) && { opacity: 0.4 }, pressed && { opacity: 0.7 }]}
           >
             <Svg width={22} height={22} viewBox="0 0 24 24">
@@ -120,7 +122,7 @@ export function RosterEditor({ title, subtitle, onBack, footer, badge }: Props) 
               accessibilityRole="button"
               style={({ pressed }) => [styles.done, pressed && { opacity: 0.7 }]}
             >
-              <Text style={styles.doneText}>Done</Text>
+              <Text style={styles.doneText}>{t.roster.done}</Text>
             </Pressable>
           )}
         </View>
@@ -146,11 +148,11 @@ export function RosterEditor({ title, subtitle, onBack, footer, badge }: Props) 
         <View style={styles.right}>
           <View style={styles.countRow}>
             <Text style={styles.label}>
-              {roster.length} {roster.length === 1 ? 'player' : 'players'}
+              {t.common.players(roster.length)}
             </Text>
             {roster.length > 1 && (
               <Text style={[styles.hint, movingPlayer && { color: colors.electric }]} numberOfLines={1}>
-                {movingPlayer ? `Tap the seat for ${movingPlayer.name}` : 'Tap a player to change their seat'}
+                {movingPlayer ? t.roster.tapSeatFor(movingPlayer.name) : t.roster.tapToMove}
               </Text>
             )}
           </View>
@@ -186,6 +188,7 @@ function PlayerChip(props: {
   compact?: boolean;
 }) {
   const { player, compact, state = 'idle' } = props;
+  const t = useT();
   const body = (
     <>
       <Text style={styles.seat}>{props.seat + 1}</Text>
@@ -197,7 +200,7 @@ function PlayerChip(props: {
       <Pressable
         onPress={props.onRemove}
         accessibilityRole="button"
-        accessibilityLabel={`Remove ${player.name}`}
+        accessibilityLabel={t.roster.remove(player.name)}
         hitSlop={6}
         style={styles.remove}
       >
@@ -213,7 +216,7 @@ function PlayerChip(props: {
       onPress={props.onPress}
       accessibilityRole="button"
       accessibilityLabel={
-        state === 'target' ? `Seat ${props.seat + 1}: move here` : `${player.name}, seat ${props.seat + 1}. Tap to move`
+        state === 'target' ? t.roster.seatTarget(props.seat + 1) : t.roster.seatA11y(player.name, props.seat + 1)
       }
       style={({ pressed }) => [
         styles.chip,

@@ -12,14 +12,16 @@ import Animated, {
 import Svg, { Path } from 'react-native-svg';
 
 import { DRINK_MODES, type DrinkMode } from '../store/settings';
+import { useT } from '../i18n';
 import { colors, glow } from '../theme';
 import { ShotIcon } from './icons';
 
-// Only read out by screen readers; on screen the icon says it all.
-const LABELS: Record<DrinkMode, string> = { off: 'No drinks', on: 'Drinks', heavy: 'Heavy drinking' };
 
 /** The drinking button on Home. Each tap steps off → on → heavy → off. */
 export function DrinkToggle({ value, onChange }: { value: DrinkMode; onChange: (mode: DrinkMode) => void }) {
+  const t = useT();
+  // Only read out by screen readers; on screen the icon says it all.
+  const LABELS = t.drinking;
   const next = DRINK_MODES[(DRINK_MODES.indexOf(value) + 1) % DRINK_MODES.length];
   const on = value !== 'off';
   const heavy = value === 'heavy';
@@ -28,7 +30,7 @@ export function DrinkToggle({ value, onChange }: { value: DrinkMode; onChange: (
     <Pressable
       onPress={() => onChange(next)}
       accessibilityRole="button"
-      accessibilityLabel={`Drinking game: ${LABELS[value]}. Tap for ${LABELS[next]}`}
+      accessibilityLabel={LABELS.a11y(LABELS[value], LABELS[next])}
       style={styles.row}
     >
       <View style={[styles.box, on && styles.boxOn, heavy && styles.boxHeavy]}>
