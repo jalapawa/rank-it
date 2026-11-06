@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-import { deck } from '../content/deck';
+import { deckFor } from '../content/deck';
 import { dealNumbers, PROMPT_CHOICES } from '../engine/deal';
 import { buildDeck } from '../engine/deck';
 import { roundReducer, upcomingPlayers, type PhoneGame, type Player, type RoundAction } from '../engine/round';
@@ -44,7 +44,7 @@ export const usePhoneGame = create<PhoneGameStore>()(
   };
   const freshDeck = () => {
     const filter = get().filter;
-    return filter ? buildDeck(deck, filter) : [];
+    return filter ? buildDeck(deckFor(filter.language), filter) : [];
   };
 
   return {

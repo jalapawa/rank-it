@@ -1,14 +1,20 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useHaptic } from '../components/haptics';
 import { BackIcon } from '../components/icons';
 import { IconButton, Screen, Toggle } from '../components/ui';
 import { playSound } from '../components/sounds';
+import { LANGUAGES, stringsFor, useT } from '../i18n';
 import { useSettings } from '../store/settings';
-import { colors, fonts } from '../theme';
+import { colors, fonts, glow } from '../theme';
 
 export default function Settings() {
+  const t = useT();
+  const haptic = useHaptic();
+  const language = useSettings((s) => s.language);
+  const setLanguage = useSettings((s) => s.setLanguage);
   const includeActing = useSettings((s) => s.includeActing);
   const setIncludeActing = useSettings((s) => s.setIncludeActing);
   const haptics = useSettings((s) => s.haptics);
@@ -20,20 +26,44 @@ export default function Settings() {
     <Screen style={styles.screen}>
       <View style={styles.left}>
         <View style={styles.titleRow}>
-          <IconButton label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
+          <IconButton label={t.common.back} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
             <BackIcon color={colors.muted} />
           </IconButton>
-          <Text style={styles.title}>Settings</Text>
+          <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>
+            {t.common.settings}
+          </Text>
         </View>
-        <Text style={styles.note}>Saved on this phone. Spice lives on the home screen.</Text>
+        <Text style={styles.note}>{t.settings.note}</Text>
       </View>
       <View style={styles.right}>
-        <Row title="Acting prompts" subtitle="Off: only talk and finish-the-sentence prompts">
-          <Toggle label="Acting prompts" value={includeActing} onChange={setIncludeActing} color={colors.pink} />
+        <Row title={t.settings.language} subtitle={t.settings.languageSub}>
+          {/* Each language is written in itself, so it's findable whatever the app is set to. */}
+          <View style={styles.langs} accessibilityRole="radiogroup">
+            {LANGUAGES.map((lang) => {
+              const on = lang === language;
+              return (
+                <Pressable
+                  key={lang}
+                  onPress={() => {
+                    haptic('select');
+                    setLanguage(lang);
+                  }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  style={[styles.lang, on && styles.langOn]}
+                >
+                  <Text style={[styles.langText, on && { color: colors.ink }]}>{stringsFor(lang).languageName}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </Row>
-        <Row title="Sound effects" subtitle="Clicks, flips, buzzers and clinks">
+        <Row title={t.settings.acting} subtitle={t.settings.actingSub}>
+          <Toggle label={t.settings.acting} value={includeActing} onChange={setIncludeActing} color={colors.pink} />
+        </Row>
+        <Row title={t.settings.sound} subtitle={t.settings.soundSub}>
           <Toggle
-            label="Sound effects"
+            label={t.settings.sound}
             value={sound}
             onChange={(on) => {
               setSound(on);
@@ -42,8 +72,8 @@ export default function Settings() {
             color={colors.violet}
           />
         </Row>
-        <Row title="Haptics" subtitle="A small buzz on taps">
-          <Toggle label="Haptics" value={haptics} onChange={setHaptics} color={colors.electric} />
+        <Row title={t.settings.haptics} subtitle={t.settings.hapticsSub}>
+          <Toggle label={t.settings.haptics} value={haptics} onChange={setHaptics} color={colors.electric} />
         </Row>
       </View>
     </Screen>
@@ -53,7 +83,7 @@ export default function Settings() {
 function Row({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return (
     <View style={styles.row}>
-      <View style={{ flex: 1, gap: 3 }}>
+      <View style={{ flex: 1, gap: 2 }}>
         <Text style={styles.rowTitle}>{title}</Text>
         <Text style={styles.rowSubtitle}>{subtitle}</Text>
       </View>
@@ -63,23 +93,35 @@ function Row({ title, subtitle, children }: { title: string; subtitle: string; c
 }
 
 const styles = StyleSheet.create({
-  screen: { flexDirection: 'row', gap: 40 },
+  screen: { flexDirection: 'row', gap: 36 },
   left: { width: 220, gap: 14, paddingTop: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  title: { fontFamily: fonts.display, fontSize: 30, color: colors.ink },
+  title: { flexShrink: 1, fontFamily: fonts.display, fontSize: 30, color: colors.ink },
   note: { fontFamily: fonts.body, fontSize: 13, lineHeight: 19, color: colors.muted },
-  right: { flex: 1, gap: 12, justifyContent: 'center' },
+  right: { flex: 1, gap: 10, justifyContent: 'center' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
-    paddingVertical: 14,
+    paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#2A2650',
+    borderColor: colors.line,
     backgroundColor: colors.surface,
   },
-  rowTitle: { fontFamily: fonts.display, fontSize: 18, color: colors.ink },
+  rowTitle: { fontFamily: fonts.display, fontSize: 17, color: colors.ink },
   rowSubtitle: { fontFamily: fonts.body, fontSize: 12, color: colors.muted },
+  langs: { flexDirection: 'row', gap: 6 },
+  lang: {
+    height: 36,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.night,
+    justifyContent: 'center',
+  },
+  langOn: { borderColor: colors.ice, borderWidth: 2, boxShadow: glow(colors.ice, 12, '59') },
+  langText: { fontFamily: fonts.display, fontSize: 14, color: colors.muted },
 });

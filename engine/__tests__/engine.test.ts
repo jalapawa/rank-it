@@ -3,7 +3,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
+import deckDe from '../../content/deck.de.json';
 import deckJson from '../../content/deck.en.json';
+import deckEs from '../../content/deck.es.json';
 import { cardModeReducer, initialCardMode, isLastCard } from '../cardMode';
 import { dealNumbers, nextCaptainIndex } from '../deal';
 import { buildDeck, filterDeck, validateDeck } from '../deck';
@@ -13,14 +15,45 @@ import type { Prompt, Spice } from '../types';
 
 const deck = deckJson as Prompt[];
 
-describe('the deck file', () => {
-  it('has no mistakes (ids, labels, kind, spice)', () => {
-    assert.deepEqual(validateDeck(deck), []);
+const decks: Record<string, Prompt[]> = {
+  en: deckJson as Prompt[],
+  de: deckDe as Prompt[],
+  es: deckEs as Prompt[],
+};
+const spread = (d: Prompt[]) => {
+  const counts: Record<string, number> = {};
+  for (const p of d) counts[`${p.spice}-${p.kind}`] = (counts[`${p.spice}-${p.kind}`] ?? 0) + 1;
+  return counts;
+};
+
+for (const [lang, d] of Object.entries(decks)) {
+  describe(`the ${lang} deck`, () => {
+    it('has no mistakes (ids, labels, kind, spice)', () => {
+      assert.deepEqual(validateDeck(d), []);
+    });
+    it('has prompts at every spice level', () => {
+      for (const level of [1, 2, 3, 4, 5]) {
+        assert.ok(d.some((p) => p.spice === level), `no prompts at spice ${level}`);
+      }
+    });
+    it('is close to the English deck in size at every spice level', () => {
+      for (const level of [1, 2, 3, 4, 5]) {
+        const here = d.filter((p) => p.spice === level).length;
+        const en = decks.en.filter((p) => p.spice === level).length;
+        assert.ok(Math.abs(here - en) <= Math.max(3, en * 0.2), `spice ${level}: ${here} vs ${en} in English`);
+      }
+    });
   });
-  it('has prompts at every spice level', () => {
-    for (const level of [1, 2, 3, 4, 5]) {
-      assert.ok(deck.some((p) => p.spice === level), `no prompts at spice ${level}`);
-    }
+}
+
+describe('all decks together', () => {
+  it('never reuse an id across languages', () => {
+    const ids = Object.values(decks).flatMap((d) => d.map((p) => p.id));
+    assert.equal(new Set(ids).size, ids.length);
+  });
+  it('mix talk, act and finish prompts like English does', () => {
+    assert.deepEqual(spread(decks.de), spread(decks.en));
+    assert.deepEqual(spread(decks.es), spread(decks.en));
   });
 });
 

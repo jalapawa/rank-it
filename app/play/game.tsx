@@ -10,12 +10,14 @@ import { BoardButton, RankBoard } from '../../components/game/RankBoard';
 import { BackIcon, PeopleIcon } from '../../components/icons';
 import { IconButton, Screen } from '../../components/ui';
 import { promptsById } from '../../content/deck';
+import { useT } from '../../i18n';
 import { usePhoneGame } from '../../store/phoneGame';
 import { colors, fonts } from '../../theme';
 
 // One route for the whole round. The phase in the game state decides which
 // view shows, so the screens can never get out of step with the rules.
 export default function Game() {
+  const t = useT();
   const game = usePhoneGame((s) => s.game);
   const quit = usePhoneGame((s) => s.quit);
 
@@ -41,10 +43,10 @@ export default function Game() {
   // End game + edit players, shown at the top of every phase.
   const quitButton = (
     <View style={styles.headerButtons}>
-      <IconButton label="End game" onPress={leave}>
+      <IconButton label={t.game.endGame} onPress={leave}>
         <BackIcon color={colors.muted} />
       </IconButton>
-      <IconButton label="Edit players" onPress={() => router.push('/play/edit')}>
+      <IconButton label={t.game.editPlayers} onPress={() => router.push('/play/edit')}>
         <PeopleIcon color={colors.muted} />
         {game?.pendingPlayers && <View style={styles.pendingDot} />}
       </IconButton>
@@ -54,7 +56,7 @@ export default function Game() {
   if (!game) {
     return (
       <Screen style={styles.center}>
-        <Text style={styles.muted}>No game running.</Text>
+        <Text style={styles.muted}>{t.game.noGame}</Text>
       </Screen>
     );
   }

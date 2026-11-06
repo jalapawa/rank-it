@@ -31,7 +31,7 @@ export const scaleStops = [0, 0.35, 0.65, 1] as const;
 
 /** Flame colors for spice levels 1–4, then the secret super level (the chili). */
 export const spiceColors = ['#FFB020', '#FF7A3D', '#FF2E97', '#FF3B5C', '#FF2A12'] as const;
-export const spiceNames = ['Mild', 'Medium', 'Spicy', 'Wild', 'Super wild'] as const;
+// Spice names are texts, so they live in i18n (t.spice.names).
 
 /** Super spicy mode: the chili and its fire. */
 export const chili = { body: '#FF2A12', stem: '#3DDC84', fire: '#FF7A1A', core: '#FFD23F' } as const;

@@ -28,6 +28,7 @@ import {
 } from '../../engine/round';
 import type { Prompt } from '../../engine/types';
 import { usePhoneGame } from '../../store/phoneGame';
+import { useT } from '../../i18n';
 import { useSettings, wrongRuleFor } from '../../store/settings';
 import { colors, fonts, glow, scaleGradient, scaleStops } from '../../theme';
 import { useHaptic } from '../haptics';
@@ -47,6 +48,7 @@ interface Flight {
 
 /** The ranking board, used both while ranking and after lock-in for the reveal. */
 export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt }) {
+  const t = useT();
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const hoverSlot = useSharedValue(-1);
   const place = usePhoneGame((s) => s.place);
@@ -162,18 +164,18 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
           <View style={[styles.panel, rectStyle(layout.panel)]} />
           <View style={[styles.panelHeader, { left: layout.panel.x + 14, top: 14, width: layout.panel.w - 28 }]}>
             {ranking ? (
-              <Text style={styles.label}>{tray.length > 0 ? `To place · ${tray.length}` : 'All placed'}</Text>
+              <Text style={styles.label}>{tray.length > 0 ? t.board.toPlace(tray.length) : t.board.allPlaced}</Text>
             ) : (
-              <Text style={styles.lockedBadge}>Locked in</Text>
+              <Text style={styles.lockedBadge}>{t.board.lockedIn}</Text>
             )}
           </View>
 
           {!ranking && (
             <View style={[styles.revealInfo, rectStyle(layout.trayArea)]}>
-              <Text style={styles.revealTitle}>{next ? 'Tap the glowing card' : 'All revealed'}</Text>
+              <Text style={styles.revealTitle}>{next ? t.board.tapGlowing : t.board.allRevealed}</Text>
               <Text style={styles.revealCount}>
-                {game.revealed.length} of {onBoard} revealed
-                {satOut > 0 ? ` · ${satOut} sat out` : ''}
+                {t.board.revealed(game.revealed.length, onBoard)}
+                {satOut > 0 ? t.board.satOut(satOut) : ''}
               </Text>
             </View>
           )}
@@ -240,11 +242,9 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
             <>
               {ending === 'perfect' && <Confetti width={size.w} height={size.h} />}
               <BigMoment
-                title={ending === 'chug' ? 'Chug!' : 'Perfect!'}
+                title={ending === 'chug' ? t.board.chug : t.board.perfect}
                 subtitle={
-                  ending === 'chug'
-                    ? `Every card wrong. ${lead.name} chugs a glass`
-                    : `${lead.name} hands out ${drinks.gives} sips`
+                  ending === 'chug' ? t.board.chugSub(lead.name) : t.board.perfectSub(lead.name, drinks.gives)
                 }
                 color={ending === 'chug' ? colors.red : colors.ice}
                 icon={ending === 'chug' ? <MugIcon color={colors.gold} size={56} /> : undefined}
@@ -282,6 +282,7 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
  * unlocks once every card is face up, and in drinking mode shows who drinks first.
  */
 export function BoardButton({ game }: { game: PhoneGame }) {
+  const t = useT();
   const lockIn = usePhoneGame((s) => s.lockIn);
   const nextRound = usePhoneGame((s) => s.nextRound);
   const drinkMode = useSettings((s) => s.drinking);
@@ -322,8 +323,13 @@ export function BoardButton({ game }: { game: PhoneGame }) {
             pressed && { opacity: 0.8 },
           ]}
         >
-          <Text style={[styles.buttonText, { color: ready ? colors.ink : colors.muted }]}>
-            {full ? 'Lock in' : `Lock in · ${left} left`}
+          <Text
+            style={[styles.buttonText, { color: ready ? colors.ink : colors.muted }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit // German and Spanish run longer than English
+            minimumFontScale={0.7}
+          >
+            {full ? t.board.lockIn : t.board.lockInLeft(left)}
           </Text>
         </Pressable>
         <LockInConfirmModal
@@ -350,8 +356,13 @@ export function BoardButton({ game }: { game: PhoneGame }) {
         accessibilityState={{ disabled: !done }}
         style={({ pressed }) => [styles.button, done ? styles.next : styles.lockWaiting, pressed && { opacity: 0.8 }]}
       >
-        <Text style={[styles.buttonText, { color: done ? colors.ink : colors.muted }]} numberOfLines={1}>
-          Next · {nextCaptain(game).name}
+        <Text
+          style={[styles.buttonText, { color: done ? colors.ink : colors.muted }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}
+        >
+          {t.board.next(nextCaptain(game).name)}
         </Text>
       </Pressable>
       {drinkMode !== 'off' && (

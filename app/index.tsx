@@ -10,11 +10,13 @@ import { CardsIcon, GearIcon, PhoneIcon } from '../components/icons';
 import { SpiceFlames } from '../components/SpiceFlames';
 import { IconButton, ModeButton, Screen } from '../components/ui';
 import { usePhoneGame } from '../store/phoneGame';
+import { useT } from '../i18n';
 import { useSettings } from '../store/settings';
 import { colors, fonts, scaleGradient, scaleStops } from '../theme';
 import { playSound } from '../components/sounds';
 
 export default function Home() {
+  const t = useT();
   const spice = useSettings((s) => s.spice);
   const setSpice = useSettings((s) => s.setSpice);
   const haptic = useHaptic();
@@ -33,7 +35,7 @@ export default function Home() {
           <Text style={[styles.logo, { color: colors.pink, textShadowColor: `${colors.pink}99` }]}>IT!</Text>
         </View>
         <Text style={styles.tagline}>
-          Everyone gets a secret number. Answer in character. Can the captain put you in order?
+          {t.home.tagline}
         </Text>
         <LinearGradient
           colors={scaleGradient}
@@ -68,15 +70,15 @@ export default function Home() {
       </View>
       <View style={styles.right}>
         <ModeButton
-          title="Card mode"
-          subtitle="You have the physical number cards"
+          title={t.home.cardMode}
+          subtitle={t.home.cardModeSub}
           color={colors.ice}
           icon={<CardsIcon color={colors.ice} />}
           onPress={() => router.push('/cards')}
         />
         <ModeButton
-          title="Phone only"
-          subtitle="3–10 players, one phone passed around"
+          title={t.home.phoneOnly}
+          subtitle={t.home.phoneOnlySub}
           color={colors.pink}
           icon={<PhoneIcon color={colors.pink} />}
           onPress={() => router.push('/play')}
@@ -89,13 +91,13 @@ export default function Home() {
               accessibilityRole="button"
               style={({ pressed }) => [styles.resume, pressed && { opacity: 0.8 }]}
             >
-              <Text style={styles.resumeText}>Resume game</Text>
+              <Text style={styles.resumeText}>{t.home.resume}</Text>
               <Text style={styles.resumeMeta}>
-                Round {savedGame.round} · {savedGame.players.length} players
+                {t.home.resumeMeta(savedGame.round, savedGame.players.length)}
               </Text>
             </Pressable>
           )}
-          <IconButton label="Settings" onPress={() => router.push('/settings')}>
+          <IconButton label={t.common.settings} onPress={() => router.push('/settings')}>
             <GearIcon color={colors.muted} />
           </IconButton>
         </View>

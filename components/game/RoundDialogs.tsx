@@ -3,11 +3,13 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 
 import { captain, nextCaptain, type PhoneGame, type Player, type RoundDrinks } from '../../engine/round';
+import { useT } from '../../i18n';
 import { colors, fonts, glow } from '../../theme';
 import { MugIcon, ShotIcon } from '../icons';
 
 /** The themed popup frame (same look as the leave-game panel). Tapping outside cancels. */
 function Dialog(props: { visible: boolean; accent: string; onCancel: () => void; children: ReactNode }) {
+  const t = useT();
   return (
     <Modal
       visible={props.visible}
@@ -18,7 +20,7 @@ function Dialog(props: { visible: boolean; accent: string; onCancel: () => void;
       onRequestClose={props.onCancel}
     >
       <Animated.View entering={FadeIn.duration(160)} style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={props.onCancel} accessibilityLabel="Close" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={props.onCancel} accessibilityLabel={t.common.close} />
         <Animated.View
           entering={ZoomIn.duration(220)}
           style={[styles.panel, { borderColor: props.accent, boxShadow: glow(props.accent, 40, '59') }]}
@@ -53,18 +55,14 @@ function Button(props: { label: string; onPress: () => void; primary?: string; o
 
 /** "Lock in with cards still in the tray?" Those players sit this round out. */
 export function LockInConfirmModal(props: { visible: boolean; left: Player[]; onCancel: () => void; onConfirm: () => void }) {
-  const names = props.left.map((p) => p.name);
-  const list = names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  const t = useT();
   return (
     <Dialog visible={props.visible} accent={colors.red} onCancel={props.onCancel}>
-      <Text style={styles.title}>Not everyone's placed</Text>
-      <Text style={styles.body}>
-        {props.left.length === 1 ? `${list} is` : `${list} are`} still in the tray. Lock in anyway? Their{' '}
-        {props.left.length === 1 ? 'card sits' : 'cards sit'} this round out.
-      </Text>
+      <Text style={styles.title}>{t.dialogs.notPlacedTitle}</Text>
+      <Text style={styles.body}>{t.dialogs.notPlacedBody(props.left.map((p) => p.name))}</Text>
       <View style={styles.buttons}>
-        <Button label="Keep ranking" onPress={props.onCancel} outline={colors.electric} />
-        <Button label="Lock in anyway" onPress={props.onConfirm} primary={colors.red} />
+        <Button label={t.dialogs.keepRanking} onPress={props.onCancel} outline={colors.electric} />
+        <Button label={t.dialogs.lockAnyway} onPress={props.onConfirm} primary={colors.red} />
       </View>
     </Dialog>
   );
@@ -79,6 +77,7 @@ export function DrinkSummaryModal(props: {
   onBack: () => void;
   onNext: () => void;
 }) {
+  const t = useT();
   const { game } = props;
   const { sips, chug, gives } = props.drinks;
   const lead = captain(game);
@@ -90,16 +89,14 @@ export function DrinkSummaryModal(props: {
   const chugger = chug ? game.players.find((p) => p.id === chug) : undefined;
 
   let title: ReactNode;
-  if (gives > 0) title = <Text style={[styles.title, { color: colors.ice }]}>Perfect round!</Text>;
-  else if (drinkers.length === 0 && !chugger) title = <Text style={[styles.title, { color: colors.ice }]}>Perfect order!</Text>;
+  if (gives > 0) title = <Text style={[styles.title, { color: colors.ice }]}>{t.dialogs.perfectRound}</Text>;
+  else if (drinkers.length === 0 && !chugger) title = <Text style={[styles.title, { color: colors.ice }]}>{t.dialogs.perfectOrder}</Text>;
   else
     title = (
       <View style={styles.titleRow}>
-        <Text style={[styles.title, props.heavy && styles.titleHeavy]}>{props.heavy ? 'Drink up!' : 'Drinks this round'}</Text>
+        <Text style={[styles.title, props.heavy && styles.titleHeavy]}>{props.heavy ? t.dialogs.drinkUp : t.dialogs.drinksThisRound}</Text>
         {total > 0 && (
-          <Text style={styles.total}>
-            {total} {total === 1 ? 'sip' : 'sips'}
-          </Text>
+          <Text style={styles.total}>{t.common.sips(total)}</Text>
         )}
       </View>
     );
@@ -108,29 +105,26 @@ export function DrinkSummaryModal(props: {
     <Dialog visible={props.visible} accent={accent} onCancel={props.onBack}>
       {title}
       {gives > 0 && (
-        <Text style={styles.body}>
-          <Text style={{ color: lead.color }}>{lead.name}</Text> got every card right and hands out {gives} sips to
-          anyone they like.
-        </Text>
+        <Text style={styles.body}>{t.dialogs.handsOut(lead.name, gives)}</Text>
       )}
-      {gives === 0 && drinkers.length === 0 && !chugger && <Text style={styles.body}>Nobody drinks this round.</Text>}
+      {gives === 0 && drinkers.length === 0 && !chugger && <Text style={styles.body}>{t.dialogs.nobodyDrinks}</Text>}
       {(chugger || drinkers.length > 0) && (
         <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
           {chugger && (
             <View style={[styles.row, styles.chugRow]}>
               <Text style={[styles.name, { color: chugger.color }]} numberOfLines={1}>
                 {chugger.name}
-                <Text style={styles.captain}>  captain</Text>
+                <Text style={styles.captain}>  {t.common.captain}</Text>
               </Text>
               <MugIcon color={colors.gold} size={20} />
-              <Text style={[styles.count, { color: colors.red }]}>CHUG</Text>
+              <Text style={[styles.count, { color: colors.red }]}>{t.dialogs.chug}</Text>
             </View>
           )}
           {drinkers.map((p) => (
             <View key={p.id} style={[styles.row, { borderColor: `${p.color}66` }]}>
               <Text style={[styles.name, { color: p.color }]} numberOfLines={1}>
                 {p.name}
-                {p.id === lead.id ? <Text style={styles.captain}>  captain</Text> : null}
+                {p.id === lead.id ? <Text style={styles.captain}>  {t.common.captain}</Text> : null}
               </Text>
               <View style={styles.glasses}>
                 {Array.from({ length: Math.min(sips[p.id], 4) }, (_, i) => (
@@ -143,8 +137,8 @@ export function DrinkSummaryModal(props: {
         </ScrollView>
       )}
       <View style={styles.buttons}>
-        <Button label="Back to the board" onPress={props.onBack} outline={colors.electric} />
-        <Button label={`Next · ${nextCaptain(game).name}`} onPress={props.onNext} primary={colors.pink} />
+        <Button label={t.dialogs.backToBoard} onPress={props.onBack} outline={colors.electric} />
+        <Button label={t.board.next(nextCaptain(game).name)} onPress={props.onNext} primary={colors.pink} />
       </View>
     </Dialog>
   );

@@ -7,13 +7,13 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { promptsById } from '../../content/deck';
 import { captain, type PhoneGame } from '../../engine/round';
-import type { Prompt, PromptKind } from '../../engine/types';
+import type { Prompt } from '../../engine/types';
+import { useT } from '../../i18n';
 import { usePhoneGame } from '../../store/phoneGame';
-import { colors, fonts, glow, scaleGradient, scaleStops, spiceColors, spiceNames } from '../../theme';
+import { colors, fonts, glow, scaleGradient, scaleStops, spiceColors } from '../../theme';
 import { useHaptic } from '../haptics';
 import { playSound } from '../sounds';
 
-const KIND: Record<PromptKind, string> = { talk: 'Talk', act: 'Act', finish: 'Finish' };
 /** How far left (in points) a swipe must go, or how fast, to count. */
 const SWIPE_DISTANCE = 500;
 const SWIPE_SPEED = 1500;
@@ -30,6 +30,7 @@ const APPEAR_MS = 380;
  * done do the cards fall off the bottom and the new ones fade in.
  */
 export function PickView({ game, header }: { game: PhoneGame; header: ReactNode }) {
+  const t = useT();
   const pick = usePhoneGame((s) => s.pick);
   const redraw = usePhoneGame((s) => s.redraw);
   const haptic = useHaptic();
@@ -93,13 +94,14 @@ export function PickView({ game, header }: { game: PhoneGame; header: ReactNode 
       <View style={styles.top}>
         {header}
         <Text style={styles.title} numberOfLines={1}>
-          <Text style={{ color: lead.color }}>{lead.name}</Text>, pick this round's prompt
+          <Text style={{ color: lead.color }}>{lead.name}</Text>
+          {t.pick.title}
         </Text>
-        <Text style={styles.small}>Round {game.round} · captain</Text>
+        <Text style={styles.small}>{t.pick.roundCaptain(game.round)}</Text>
       </View>
 
       {prompts.length === 0 ? (
-        <Text style={styles.empty}>No prompts match your settings. Raise the spice or turn acting prompts back on.</Text>
+        <Text style={styles.empty}>{t.pick.noPrompts}</Text>
       ) : (
         <GestureDetector gesture={swipe}>
           <View
@@ -126,7 +128,7 @@ export function PickView({ game, header }: { game: PhoneGame; header: ReactNode 
           </View>
         </GestureDetector>
       )}
-      <Text style={styles.hint}>Tap one to play it. The other three go back into the deck.</Text>
+      <Text style={styles.hint}>{t.pick.hint}</Text>
     </View>
   );
 }
@@ -140,6 +142,7 @@ function ChoiceCard(props: {
   onPick: () => void;
 }) {
   const { prompt: p, index, fall, appear, rowHeight } = props;
+  const t = useT();
   const tint = spiceColors[p.spice - 1];
   // Alternate the tilt so the cards tumble in different directions.
   const tilt = index % 2 === 0 ? -1 : 1;
@@ -173,7 +176,7 @@ function ChoiceCard(props: {
       >
         <View style={styles.chip}>
           <Text style={[styles.chipText, { color: tint }]}>
-            {KIND[p.kind]} · {spiceNames[p.spice - 1]}
+            {t.kindsShort[p.kind]} · {t.spice.names[p.spice - 1]}
           </Text>
         </View>
         <Text style={styles.text}>{p.text}</Text>

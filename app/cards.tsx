@@ -7,16 +7,17 @@ import { PromptCard } from '../components/PromptCard';
 import { ScaleBar } from '../components/ScaleBar';
 import { IconButton, Screen } from '../components/ui';
 import { promptsById } from '../content/deck';
-import type { PromptKind } from '../engine/types';
+import { useT } from '../i18n';
 import { useCardMode } from '../store/cardMode';
 import { useSettings } from '../store/settings';
-import { colors, fonts, spiceNames } from '../theme';
+import { colors, fonts } from '../theme';
 import { playSound } from '../components/sounds';
 import { useHaptic } from '../components/haptics';
 
-const KIND_LABEL: Record<PromptKind, string> = { talk: 'Talk', act: 'Act', finish: 'Finish the sentence' };
 
 export default function CardMode() {
+  const t = useT();
+  const language = useSettings((s) => s.language);
   const spice = useSettings((s) => s.spice);
   const includeActing = useSettings((s) => s.includeActing);
   const haptic = useHaptic();
@@ -26,8 +27,8 @@ export default function CardMode() {
 
   // A fresh shuffle whenever this screen opens or the filter changes.
   useEffect(() => {
-    start({ maxSpice: spice, includeActing });
-  }, [spice, includeActing, start]);
+    start({ maxSpice: spice, includeActing, language });
+  }, [spice, includeActing, language, start]);
 
   const prompt = promptsById.get(game.order[game.position] ?? '');
 
@@ -62,29 +63,29 @@ export default function CardMode() {
   return (
     <Screen style={styles.screen}>
       <View style={styles.topBar}>
-        <IconButton label="Home" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
+        <IconButton label={t.common.home} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
           <HomeIcon color={colors.muted} />
         </IconButton>
         <Text style={styles.counter}>{game.order.length ? `${game.position + 1} / ${game.order.length}` : ''}</Text>
         <View style={styles.chip}>
           <Text style={styles.chipText}>
-            {prompt ? `${KIND_LABEL[prompt.kind]} · ${spiceNames[prompt.spice - 1]}` : '—'}
+            {prompt ? `${t.kinds[prompt.kind]} · ${t.spice.names[prompt.spice - 1]}` : '—'}
           </Text>
         </View>
       </View>
 
-      <Pressable style={styles.stage} onPress={goNext} accessibilityRole="button" accessibilityLabel="Next prompt">
+      <Pressable style={styles.stage} onPress={goNext} accessibilityRole="button" accessibilityLabel={t.cards.nextA11y}>
         {prompt ? (
           <Animated.View style={[styles.cardWrap, { opacity, transform: [{ translateX }] }]}>
             <PromptCard text={prompt.text} />
             <ScaleBar low={prompt.low} high={prompt.high} />
           </Animated.View>
         ) : (
-          <Text style={styles.empty}>No prompts match. Raise the spice or turn acting prompts back on.</Text>
+          <Text style={styles.empty}>{t.cards.noPrompts}</Text>
         )}
       </Pressable>
 
-      <Text style={styles.hint}>Tap anywhere for the next prompt</Text>
+      <Text style={styles.hint}>{t.cards.hint}</Text>
     </Screen>
   );
 }
