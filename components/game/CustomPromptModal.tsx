@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useT } from '../../i18n';
@@ -24,8 +24,9 @@ export function CustomPromptModal(props: {
   const [text, setText] = useState('');
   const [low, setLow] = useState('');
   const [high, setHigh] = useState('');
-  const lowRef = useRef<TextInput>(null);
-  const highRef = useRef<TextInput>(null);
+  // ComponentRef gives the type of the mounted text field, so .focus() is known.
+  const lowRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const highRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   // Start empty every time it opens.
   useEffect(() => {
