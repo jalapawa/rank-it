@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -12,7 +12,9 @@ import { useT } from '../../i18n';
 import { usePhoneGame } from '../../store/phoneGame';
 import { colors, fonts, glow, scaleGradient, scaleStops, spiceColors } from '../../theme';
 import { useHaptic } from '../haptics';
+import { PenIcon } from '../icons';
 import { playSound } from '../sounds';
+import { CustomPromptModal } from './CustomPromptModal';
 
 /** How far left (in points) a swipe must go, or how fast, to count. */
 const SWIPE_DISTANCE = 500;
@@ -33,6 +35,8 @@ export function PickView({ game, header }: { game: PhoneGame; header: ReactNode 
   const t = useT();
   const pick = usePhoneGame((s) => s.pick);
   const redraw = usePhoneGame((s) => s.redraw);
+  const pickCustom = usePhoneGame((s) => s.pickCustom);
+  const [writing, setWriting] = useState(false);
   const haptic = useHaptic();
   const lead = captain(game);
   const prompts = game.choices.map((id) => promptsById.get(id)).filter((p) => p !== undefined);
@@ -97,7 +101,18 @@ export function PickView({ game, header }: { game: PhoneGame; header: ReactNode 
           <Text style={{ color: lead.color }}>{lead.name}</Text>
           {t.pick.title}
         </Text>
-        <Text style={styles.small}>{t.pick.roundCaptain(game.round)}</Text>
+        {/* Instead of the 4 cards, the captain can write their own prompt. */}
+        <Pressable
+          onPress={() => {
+            haptic('select');
+            setWriting(true);
+          }}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.write, pressed && { opacity: 0.8 }]}
+        >
+          <PenIcon color={colors.ice} />
+          <Text style={styles.writeText}>{t.pick.writeOwn}</Text>
+        </Pressable>
       </View>
 
       {prompts.length === 0 ? (
@@ -129,6 +144,16 @@ export function PickView({ game, header }: { game: PhoneGame; header: ReactNode 
         </GestureDetector>
       )}
       <Text style={styles.hint}>{t.pick.hint}</Text>
+      <CustomPromptModal
+        visible={writing}
+        onCancel={() => setWriting(false)}
+        onPlay={(text, low, high) => {
+          setWriting(false);
+          haptic('select');
+          playSound('select');
+          pickCustom(text, low, high);
+        }}
+      />
     </View>
   );
 }
@@ -206,7 +231,18 @@ const styles = StyleSheet.create({
   wrap: { flex: 1, gap: 12 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   title: { flex: 1, fontFamily: fonts.display, fontSize: 24, color: colors.ink },
-  small: { fontFamily: fonts.bodySemi, fontSize: 12, letterSpacing: 0.6, color: colors.muted, textTransform: 'uppercase' },
+  write: {
+    height: 40,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.ice,
+    backgroundColor: colors.night,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  writeText: { fontFamily: fonts.display, fontSize: 15, color: colors.ink },
   row: { flex: 1, flexDirection: 'row', gap: 14 },
   cardWrap: { flex: 1 },
   card: {

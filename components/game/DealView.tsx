@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { promptsById } from '../../content/deck';
+import { roundPrompt } from '../../content/deck';
 import { captain, currentDealPlayer, type PhoneGame } from '../../engine/round';
 import { useT } from '../../i18n';
 import { usePhoneGame } from '../../store/phoneGame';
@@ -28,7 +28,7 @@ export function DealView({ game, header }: { game: PhoneGame; header: ReactNode 
   const number = game.numbers[player.id];
   const isCaptain = captain(game).id === player.id;
   const last = game.dealt + 1 >= game.players.length;
-  const prompt = game.promptId ? promptsById.get(game.promptId) : undefined;
+  const prompt = roundPrompt(game);
 
   return (
     <View style={styles.wrap}>

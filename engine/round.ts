@@ -13,6 +13,7 @@
 // so the same state + action always gives the same next state.
 
 import { MAX_PLAYERS, MIN_PLAYERS, PROMPT_CHOICES } from './deal';
+import type { Prompt } from './types';
 
 export interface Player {
   id: string;
@@ -40,6 +41,8 @@ export interface PhoneGame {
   /** The prompts the captain chooses from */
   choices: string[];
   promptId: string | null;
+  /** A prompt the captain wrote themselves this round (then promptId is its id), or null */
+  customPrompt?: Prompt | null;
   /** slots[i] = player id in slot i (0 = lowest), or null if empty */
   slots: (string | null)[];
   /** Player ids whose card has been flipped */
@@ -51,6 +54,8 @@ export interface PhoneGame {
 export type RoundAction =
   | { type: 'newGame'; players: Player[]; deck: string[]; numbers: Record<string, number> }
   | { type: 'pick'; promptId: string }
+  /** The captain writes their own prompt instead; all 4 offered prompts go back into the deck */
+  | { type: 'pickCustom'; text: string; low: string; high: string }
   /** Discard the 4 offered prompts (to the back of the deck) and offer the next 4.
    *  `refill` (a fresh shuffle) is only used if the deck runs too low to offer 4 prompts. */
   | { type: 'redraw'; refill?: string[] }
@@ -77,6 +82,7 @@ export function roundReducer(game: PhoneGame | null, action: RoundAction): Phone
         dealt: 0,
         choices: [],
         promptId: null,
+        customPrompt: null,
         slots: [],
         revealed: [],
         pendingPlayers: null,
@@ -120,6 +126,21 @@ export function roundReducer(game: PhoneGame | null, action: RoundAction): Phone
         promptId: action.promptId,
         choices: [],
         deck: [...game.deck, ...others], // the 3 not chosen go to the back of the deck
+      };
+    }
+
+    case 'pickCustom': {
+      const [text, low, high] = [action.text.trim(), action.low.trim(), action.high.trim()];
+      if (game.phase !== 'pick' || !text || !low || !high) return game;
+      const id = `custom-${game.round}`;
+      return {
+        ...game,
+        phase: 'deal',
+        promptId: id,
+        // Kept in the game itself, so it's saved and resumes like any other prompt.
+        customPrompt: { id, text, low, high, kind: 'talk', spice: 1 },
+        choices: [],
+        deck: [...game.deck, ...game.choices], // none of the 4 was used: all go to the back
       };
     }
 
@@ -205,6 +226,7 @@ function startRound(game: PhoneGame, numbers: Record<string, number>, refill?: s
     dealt: 0,
     ...drawChoices(game.deck, refill),
     promptId: null,
+    customPrompt: null,
     slots: [],
     revealed: [],
   };

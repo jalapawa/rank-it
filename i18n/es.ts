@@ -112,9 +112,21 @@ export const es: Strings = {
 
   pick: {
     title: ', elige la pregunta de esta ronda',
-    roundCaptain: (round) => `Ronda ${round} · capitán`,
     noPrompts: 'Ninguna pregunta encaja con tus ajustes. Sube el picante o vuelve a activar las de actuar.',
     hint: 'Toca una para jugarla. Las otras tres vuelven al mazo.',
+    writeOwn: 'Escribe la tuya',
+  },
+
+  custom: {
+    title: 'Tu propia pregunta',
+    question: 'Pregunta',
+    questionPlaceholder: 'p. ej. ¿Cómo de valiente eres con las arañas?',
+    low: 'Qué significa 1',
+    high: 'Qué significa 10',
+    lowPlaceholder: 'Nada',
+    highPlaceholder: 'Totalmente',
+    cancel: 'Cancelar',
+    play: 'Jugar esta',
   },
 
   deal: {

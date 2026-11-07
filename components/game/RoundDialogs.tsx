@@ -8,7 +8,7 @@ import { colors, fonts, glow } from '../../theme';
 import { MugIcon, ShotIcon } from '../icons';
 
 /** The themed popup frame (same look as the leave-game panel). Tapping outside cancels. */
-function Dialog(props: { visible: boolean; accent: string; onCancel: () => void; children: ReactNode }) {
+export function Dialog(props: { visible: boolean; accent: string; onCancel: () => void; children: ReactNode }) {
   const t = useT();
   return (
     <Modal
@@ -33,17 +33,20 @@ function Dialog(props: { visible: boolean; accent: string; onCancel: () => void;
   );
 }
 
-function Button(props: { label: string; onPress: () => void; primary?: string; outline?: string }) {
+export function Button(props: { label: string; onPress: () => void; primary?: string; outline?: string; disabled?: boolean }) {
   return (
     <Pressable
       onPress={props.onPress}
+      disabled={props.disabled}
       accessibilityRole="button"
+      accessibilityState={{ disabled: !!props.disabled }}
       style={({ pressed }) => [
         styles.button,
         props.primary
           ? { backgroundColor: props.primary, borderColor: props.primary, boxShadow: glow(props.primary, 18, '73') }
           : { backgroundColor: colors.night, borderColor: props.outline ?? colors.line },
         pressed && styles.pressed,
+        props.disabled && styles.disabled,
       ]}
     >
       <Text style={styles.buttonText} numberOfLines={1}>
@@ -199,5 +202,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
+  disabled: { opacity: 0.4 },
   buttonText: { fontFamily: fonts.display, fontSize: 16, color: colors.ink, textAlign: 'center' },
 });

@@ -104,9 +104,21 @@ export const de: Strings = {
 
   pick: {
     title: ', wähl die Frage für diese Runde',
-    roundCaptain: (round) => `Runde ${round} · Captain`,
     noPrompts: 'Keine Fragen passen zu deinen Einstellungen. Dreh die Schärfe hoch oder schalte Schauspiel-Fragen wieder ein.',
     hint: 'Tippe eine an, um sie zu spielen. Die anderen drei kommen zurück in den Stapel.',
+    writeOwn: 'Eigene Frage',
+  },
+
+  custom: {
+    title: 'Deine eigene Frage',
+    question: 'Frage',
+    questionPlaceholder: 'z. B. Wie mutig bist du bei Spinnen?',
+    low: 'Was 1 bedeutet',
+    high: 'Was 10 bedeutet',
+    lowPlaceholder: 'Gar nicht',
+    highPlaceholder: 'Total',
+    cancel: 'Abbrechen',
+    play: 'Die spielen wir',
   },
 
   deal: {

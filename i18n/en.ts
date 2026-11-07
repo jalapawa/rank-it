@@ -109,9 +109,21 @@ export const en = {
 
   pick: {
     title: ', pick this round’s prompt', // follows the captain's name
-    roundCaptain: (round: number) => `Round ${round} · captain`,
     noPrompts: 'No prompts match your settings. Raise the spice or turn acting prompts back on.',
     hint: 'Tap one to play it. The other three go back into the deck.',
+    writeOwn: 'Write your own',
+  },
+
+  custom: {
+    title: 'Your own prompt',
+    question: 'Prompt',
+    questionPlaceholder: 'e.g. How brave are you around spiders?',
+    low: 'What 1 means',
+    high: 'What 10 means',
+    lowPlaceholder: 'Not at all',
+    highPlaceholder: 'Completely',
+    cancel: 'Cancel',
+    play: 'Play this one',
   },
 
   deal: {

@@ -9,7 +9,7 @@ import { PickView } from '../../components/game/PickView';
 import { BoardButton, RankBoard } from '../../components/game/RankBoard';
 import { BackIcon, PeopleIcon } from '../../components/icons';
 import { IconButton, Screen } from '../../components/ui';
-import { promptsById } from '../../content/deck';
+import { roundPrompt } from '../../content/deck';
 import { useT } from '../../i18n';
 import { usePhoneGame } from '../../store/phoneGame';
 import { colors, fonts } from '../../theme';
@@ -77,7 +77,7 @@ export default function Game() {
     key = `pick-${game.round}`;
     content = <PickView game={game} header={quitButton} />;
   } else {
-    const prompt = game.promptId ? promptsById.get(game.promptId) : undefined;
+    const prompt = roundPrompt(game);
     if (!prompt) return null;
     const locked = game.phase === 'reveal';
     key = `board-${game.round}`; // ranking and reveal share one board, so lock-in doesn't remount it

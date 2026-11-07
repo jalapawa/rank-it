@@ -1,3 +1,4 @@
+import type { PhoneGame } from '../engine/round';
 import type { Prompt } from '../engine/types';
 import type { Lang } from '../i18n/lang';
 import de from './deck.de.json';
@@ -19,3 +20,9 @@ export const decks: Record<Lang, Prompt[]> = {
 export const deckFor = (language: string | undefined): Prompt[] => decks[language as Lang] ?? decks.en;
 
 export const promptsById = new Map(Object.values(decks).flatMap((d) => d.map((p) => [p.id, p] as const)));
+
+/** This round's prompt: the captain's own if they wrote one, otherwise the one picked from the deck. */
+export function roundPrompt(game: PhoneGame): Prompt | undefined {
+  if (game.customPrompt) return game.customPrompt;
+  return game.promptId ? promptsById.get(game.promptId) : undefined;
+}
