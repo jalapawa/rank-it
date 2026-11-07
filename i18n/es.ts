@@ -58,16 +58,12 @@ export const es: Strings = {
     languageSub: 'App y preguntas. Se aplica a partidas nuevas.',
     easyScale: 'Escala fácil',
     easyScaleSub: 'Palabras más sencillas para el 1 y el 10, si la carta las tiene',
-    acting: 'Preguntas de actuar',
-    actingSub: 'Desactivado: solo hablar y terminar la frase',
     sound: 'Efectos de sonido',
     soundSub: 'Clics, giros, zumbidos y brindis',
-    haptics: 'Vibración',
-    hapticsSub: 'Una pequeña vibración al tocar',
   },
 
   cards: {
-    noPrompts: 'No hay preguntas que encajen. Sube el picante o vuelve a activar las de actuar.',
+    noPrompts: 'Todavía no hay preguntas con este picante. Prueba otro nivel.',
     hint: 'Toca donde quieras para la siguiente pregunta',
     nextA11y: 'Siguiente pregunta',
   },
@@ -114,7 +110,7 @@ export const es: Strings = {
 
   pick: {
     title: ', elige la pregunta de esta ronda',
-    noPrompts: 'Ninguna pregunta encaja con tus ajustes. Sube el picante o vuelve a activar las de actuar.',
+    noPrompts: 'Todavía no hay preguntas con este picante. Prueba otro nivel o escribe la tuya.',
     hint: 'Toca una para jugarla. Las otras tres vuelven al mazo.',
     writeOwn: 'Escribe la tuya',
   },

@@ -15,10 +15,6 @@ export default function Settings() {
   const haptic = useHaptic();
   const language = useSettings((s) => s.language);
   const setLanguage = useSettings((s) => s.setLanguage);
-  const includeActing = useSettings((s) => s.includeActing);
-  const setIncludeActing = useSettings((s) => s.setIncludeActing);
-  const haptics = useSettings((s) => s.haptics);
-  const setHaptics = useSettings((s) => s.setHaptics);
   const easyScale = useSettings((s) => s.easyScale);
   const setEasyScale = useSettings((s) => s.setEasyScale);
   const sound = useSettings((s) => s.sound);
@@ -63,9 +59,6 @@ export default function Settings() {
         <Row title={t.settings.easyScale} subtitle={t.settings.easyScaleSub}>
           <Toggle label={t.settings.easyScale} value={easyScale} onChange={setEasyScale} color={colors.ice} />
         </Row>
-        <Row title={t.settings.acting} subtitle={t.settings.actingSub}>
-          <Toggle label={t.settings.acting} value={includeActing} onChange={setIncludeActing} color={colors.pink} />
-        </Row>
         <Row title={t.settings.sound} subtitle={t.settings.soundSub}>
           <Toggle
             label={t.settings.sound}
@@ -76,9 +69,6 @@ export default function Settings() {
             }}
             color={colors.violet}
           />
-        </Row>
-        <Row title={t.settings.haptics} subtitle={t.settings.hapticsSub}>
-          <Toggle label={t.settings.haptics} value={haptics} onChange={setHaptics} color={colors.electric} />
         </Row>
       </ScrollView>
     </Screen>

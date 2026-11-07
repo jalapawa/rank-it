@@ -20,7 +20,6 @@ export default function CardMode() {
   const t = useT();
   const language = useSettings((s) => s.language);
   const spice = useSettings((s) => s.spice);
-  const includeActing = useSettings((s) => s.includeActing);
   const haptic = useHaptic();
   const game = useCardMode((s) => s.game);
   const start = useCardMode((s) => s.start);
@@ -28,8 +27,8 @@ export default function CardMode() {
 
   // A fresh shuffle whenever this screen opens or the filter changes.
   useEffect(() => {
-    start({ maxSpice: spice, includeActing, language });
-  }, [spice, includeActing, language, start]);
+    start({ maxSpice: spice, includeActing: true, language });
+  }, [spice, language, start]);
 
   const prompt = promptsById.get(game.order[game.position] ?? '');
   const scale = useScale(prompt);

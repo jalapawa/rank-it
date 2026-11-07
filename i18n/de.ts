@@ -50,16 +50,12 @@ export const de: Strings = {
     languageSub: 'App und Fragen. Gilt für neue Spiele.',
     easyScale: 'Einfache Skala',
     easyScaleSub: 'Einfachere Wörter für 1 und 10, wo eine Karte sie hat',
-    acting: 'Schauspiel-Fragen',
-    actingSub: 'Aus: nur Reden und Satz beenden',
     sound: 'Soundeffekte',
     soundSub: 'Klicks, Umdrehen, Buzzer und Anstoßen',
-    haptics: 'Vibration',
-    hapticsSub: 'Ein kurzes Brummen beim Tippen',
   },
 
   cards: {
-    noPrompts: 'Keine passenden Fragen. Dreh die Schärfe hoch oder schalte Schauspiel-Fragen wieder ein.',
+    noPrompts: 'Auf dieser Schärfe gibt es noch keine Fragen. Probier eine andere Stufe.',
     hint: 'Irgendwo tippen für die nächste Frage',
     nextA11y: 'Nächste Frage',
   },
@@ -106,7 +102,7 @@ export const de: Strings = {
 
   pick: {
     title: ', wähl die Frage für diese Runde',
-    noPrompts: 'Keine Fragen passen zu deinen Einstellungen. Dreh die Schärfe hoch oder schalte Schauspiel-Fragen wieder ein.',
+    noPrompts: 'Auf dieser Schärfe gibt es noch keine Fragen. Probier eine andere Stufe oder schreib deine eigene.',
     hint: 'Tippe eine an, um sie zu spielen. Die anderen drei kommen zurück in den Stapel.',
     writeOwn: 'Eigene Frage',
   },

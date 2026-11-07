@@ -55,16 +55,12 @@ export const en = {
     languageSub: 'App and prompts. Applies to new games.',
     easyScale: 'Easy scale',
     easyScaleSub: 'Plainer words for what 1 and 10 mean, where a card has them',
-    acting: 'Acting prompts',
-    actingSub: 'Off: only talk and finish-the-sentence prompts',
     sound: 'Sound effects',
     soundSub: 'Clicks, flips, buzzers and clinks',
-    haptics: 'Haptics',
-    hapticsSub: 'A small buzz on taps',
   },
 
   cards: {
-    noPrompts: 'No prompts match. Raise the spice or turn acting prompts back on.',
+    noPrompts: 'No prompts at this spice level yet. Try another level.',
     hint: 'Tap anywhere for the next prompt',
     nextA11y: 'Next prompt',
   },
@@ -111,7 +107,7 @@ export const en = {
 
   pick: {
     title: ', pick this round’s prompt', // follows the captain's name
-    noPrompts: 'No prompts match your settings. Raise the spice or turn acting prompts back on.',
+    noPrompts: 'No prompts at this spice level yet. Try another level, or write your own.',
     hint: 'Tap one to play it. The other three go back into the deck.',
     writeOwn: 'Write your own',
   },
