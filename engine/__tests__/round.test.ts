@@ -364,3 +364,34 @@ describe('heavy drinking (exact seats)', () => {
     assert.deepEqual(roundDrinks(board([2, 4, 7, 9], 4)), { sips: {}, chug: null, gives: 0 });
   });
 });
+
+describe('writing your own prompt', () => {
+  it('plays the captain\'s prompt and sends all 4 offered prompts back into the deck', () => {
+    const g = run([newGame()]);
+    const offered = g.choices;
+    const after = run([{ type: 'pickCustom', text: ' How brave are you with spiders? ', low: 'Run', high: 'Pet them' }], g);
+    assert.equal(after.phase, 'deal');
+    assert.deepEqual(after.customPrompt, {
+      id: 'custom-1',
+      text: 'How brave are you with spiders?',
+      low: 'Run',
+      high: 'Pet them',
+      kind: 'talk',
+      spice: 1,
+    });
+    assert.equal(after.promptId, 'custom-1');
+    assert.deepEqual(after.deck.slice(-4), offered);
+  });
+  it('needs a prompt and both scale labels', () => {
+    const g = run([newGame()]);
+    assert.equal(run([{ type: 'pickCustom', text: '  ', low: 'a', high: 'b' }], g), g);
+    assert.equal(run([{ type: 'pickCustom', text: 'Q', low: '', high: 'b' }], g), g);
+  });
+  it('is forgotten when the next round starts', () => {
+    let g = run([newGame(), { type: 'pickCustom', text: 'Q', low: 'a', high: 'b' }]);
+    g = { ...g, phase: 'reveal' };
+    g = run([{ type: 'nextRound', numbers: { p0: 1, p1: 2, p2: 3, p3: 4 } }], g);
+    assert.equal(g.phase, 'pick');
+    assert.equal(g.customPrompt, null);
+  });
+});

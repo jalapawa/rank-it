@@ -13,13 +13,13 @@ import { useSettings } from '../store/settings';
 import { colors, fonts } from '../theme';
 import { playSound } from '../components/sounds';
 import { useHaptic } from '../components/haptics';
+import { useScale } from '../components/useScale';
 
 
 export default function CardMode() {
   const t = useT();
   const language = useSettings((s) => s.language);
   const spice = useSettings((s) => s.spice);
-  const includeActing = useSettings((s) => s.includeActing);
   const haptic = useHaptic();
   const game = useCardMode((s) => s.game);
   const start = useCardMode((s) => s.start);
@@ -27,10 +27,11 @@ export default function CardMode() {
 
   // A fresh shuffle whenever this screen opens or the filter changes.
   useEffect(() => {
-    start({ maxSpice: spice, includeActing, language });
-  }, [spice, includeActing, language, start]);
+    start({ maxSpice: spice, includeActing: true, language });
+  }, [spice, language, start]);
 
   const prompt = promptsById.get(game.order[game.position] ?? '');
+  const scale = useScale(prompt);
 
   // -1 = waiting off to the right, 0 = centred, 1 = leaving to the left
   const slide = useRef(new Animated.Value(0)).current;
@@ -78,7 +79,7 @@ export default function CardMode() {
         {prompt ? (
           <Animated.View style={[styles.cardWrap, { opacity, transform: [{ translateX }] }]}>
             <PromptCard text={prompt.text} />
-            <ScaleBar low={prompt.low} high={prompt.high} />
+            <ScaleBar low={scale.low} high={scale.high} />
           </Animated.View>
         ) : (
           <Text style={styles.empty}>{t.cards.noPrompts}</Text>

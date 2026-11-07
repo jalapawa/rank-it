@@ -15,6 +15,8 @@ interface PhoneGameStore {
   start: (players: Player[], filter: DeckFilter) => void;
   dealNext: () => void;
   pick: (promptId: string) => void;
+  /** The captain's own prompt instead of one of the 4. */
+  pickCustom: (text: string, low: string, high: string) => void;
   /** Swipe: discard the 4 offered prompts and offer 4 new ones. */
   redraw: () => void;
   /** Queue an edited player list; it takes effect from the next round. */
@@ -61,6 +63,7 @@ export const usePhoneGame = create<PhoneGameStore>()(
     },
     dealNext: () => dispatch({ type: 'dealNext' }),
     pick: (promptId) => dispatch({ type: 'pick', promptId }),
+    pickCustom: (text, low, high) => dispatch({ type: 'pickCustom', text, low, high }),
     redraw: () => {
       const game = get().game;
       // After the discards go to the back the deck only runs short if the whole filtered deck is tiny.

@@ -102,5 +102,14 @@ export function ChiliIcon({ size = 26, body = chili.body, stem = chili.stem }: {
   );
 }
 
+/** A pencil: write your own. */
+export function PenIcon({ color, size = 18 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path stroke={color} {...stroke} d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4" />
+    </Svg>
+  );
+}
+
 export const FLAME_PATH =
   'M12 1.5c.7 3.2 3.6 5.3 5.2 8.1A7 7 0 1 1 5 12.6c.7-2.2 2.2-3.7 3.3-4.7.2 1.7 1 3 2.2 3.4.7-3 1.4-6.2 1.5-9.8z';

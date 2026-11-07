@@ -17,16 +17,15 @@ interface SettingsState {
   /** App texts and which deck new games use. */
   language: Lang;
   spice: Spice;
-  includeActing: boolean;
-  haptics: boolean;
+  /** Show plain-language scale labels where a prompt has them. */
+  easyScale: boolean;
   /** Drinking game: wrong cards cost sips (shown on the reveal). */
   drinking: DrinkMode;
   /** Sound effects on or off. */
   sound: boolean;
   setLanguage: (language: Lang) => void;
   setSpice: (spice: Spice) => void;
-  setIncludeActing: (on: boolean) => void;
-  setHaptics: (on: boolean) => void;
+  setEasyScale: (on: boolean) => void;
   setDrinking: (mode: DrinkMode) => void;
   setSound: (on: boolean) => void;
 }
@@ -38,14 +37,12 @@ export const useSettings = create<SettingsState>()(
     (set) => ({
       language: deviceLanguage(),
       spice: 2,
-      includeActing: true,
-      haptics: true,
+      easyScale: false,
       drinking: 'off',
       sound: true,
       setLanguage: (language) => set({ language }),
       setSpice: (spice) => set({ spice }),
-      setIncludeActing: (includeActing) => set({ includeActing }),
-      setHaptics: (haptics) => set({ haptics }),
+      setEasyScale: (easyScale) => set({ easyScale }),
       setDrinking: (drinking) => set({ drinking }),
       setSound: (sound) => set({ sound }),
     }),
@@ -54,18 +51,22 @@ export const useSettings = create<SettingsState>()(
       storage: createJSONStorage(() => AsyncStorage),
       // Version 1: drinking went from on/off (true/false) to three modes.
       // Version 2: a language setting (starts as the phone's language).
-      version: 2,
+      // Version 3: acting prompts and haptics are always on (their switches are gone).
+      version: 3,
       migrate: (saved, version) => {
         const s = saved as Record<string, unknown>;
         if (version < 1) s.drinking = s.drinking === true ? 'on' : 'off';
         if (version < 2) s.language = deviceLanguage();
+        if (version < 3) {
+          delete s.includeActing;
+          delete s.haptics;
+        }
         return s as unknown as SettingsState;
       },
       partialize: (s) => ({
         language: s.language,
         spice: s.spice,
-        includeActing: s.includeActing,
-        haptics: s.haptics,
+        easyScale: s.easyScale,
         drinking: s.drinking,
         sound: s.sound,
       }),

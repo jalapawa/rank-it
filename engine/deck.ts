@@ -46,8 +46,19 @@ export function validateDeck(prompts: readonly unknown[]): string[] {
     for (const field of ['text', 'low', 'high'] as const) {
       if (typeof p[field] !== 'string' || !(p[field] as string).trim()) problems.push(`${where}: empty ${field}`);
     }
+    for (const field of ['lowEasy', 'highEasy'] as const) {
+      if (p[field] !== undefined && (typeof p[field] !== 'string' || !(p[field] as string).trim())) {
+        problems.push(`${where}: ${field} is empty (leave it out instead)`);
+      }
+    }
     if (!KINDS.has(p.kind as string)) problems.push(`${where}: kind must be talk, act or finish`);
     if (![1, 2, 3, 4, 5].includes(p.spice as number)) problems.push(`${where}: spice must be 1 to 5`);
   });
   return problems;
+}
+
+/** The two scale labels to show: the easy versions when asked for and present, else the normal ones. */
+export function scaleLabels(prompt: Prompt, easy: boolean): { low: string; high: string } {
+  if (!easy) return { low: prompt.low, high: prompt.high };
+  return { low: prompt.lowEasy ?? prompt.low, high: prompt.highEasy ?? prompt.high };
 }

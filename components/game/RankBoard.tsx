@@ -32,6 +32,7 @@ import { useT } from '../../i18n';
 import { useSettings, wrongRuleFor } from '../../store/settings';
 import { colors, fonts, glow, scaleGradient, scaleStops } from '../../theme';
 import { useHaptic } from '../haptics';
+import { useScale } from '../useScale';
 import { BoardCard } from './BoardCard';
 import { boardLayout, inRect, slotSpot, type Rect } from './boardLayout';
 import { DrinkSummaryModal, LockInConfirmModal } from './RoundDialogs';
@@ -49,6 +50,7 @@ interface Flight {
 /** The ranking board, used both while ranking and after lock-in for the reveal. */
 export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt }) {
   const t = useT();
+  const scale = useScale(prompt);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const hoverSlot = useSharedValue(-1);
   const place = usePhoneGame((s) => s.place);
@@ -184,7 +186,7 @@ export function RankBoard({ game, prompt }: { game: PhoneGame; prompt: Prompt })
             <SlotOutline key={i} index={i} rect={rect} hoverSlot={hoverSlot} />
           ))}
 
-          <MiniScale rect={layout.scaleBar} low={prompt.low} high={prompt.high} />
+          <MiniScale rect={layout.scaleBar} low={scale.low} high={scale.high} />
 
           {/* Cards flip left to right: the next one gets a pulsing outline. */}
           {next && slotOf(next) && <NextOutline rect={slotOf(next)!} />}

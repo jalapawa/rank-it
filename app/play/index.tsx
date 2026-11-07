@@ -15,7 +15,6 @@ export default function Players() {
   const roster = usePlayers((s) => s.roster);
   const language = useSettings((s) => s.language);
   const spice = useSettings((s) => s.spice);
-  const includeActing = useSettings((s) => s.includeActing);
   const start = usePhoneGame((s) => s.start);
   const canStart = roster.length >= MIN_PLAYERS;
 
@@ -29,7 +28,7 @@ export default function Players() {
         <Pressable
           disabled={!canStart}
           onPress={() => {
-            start(roster, { maxSpice: spice, includeActing, language });
+            start(roster, { maxSpice: spice, includeActing: true, language });
             router.push('/play/game');
           }}
           accessibilityRole="button"

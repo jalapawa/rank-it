@@ -48,16 +48,14 @@ export const de: Strings = {
     note: 'Wird auf diesem Handy gespeichert. Die Schärfe stellst du auf dem Startbildschirm ein.',
     language: 'Sprache',
     languageSub: 'App und Fragen. Gilt für neue Spiele.',
-    acting: 'Schauspiel-Fragen',
-    actingSub: 'Aus: nur Reden und Satz beenden',
+    easyScale: 'Einfache Skala',
+    easyScaleSub: 'Einfachere Wörter für 1 und 10, wo eine Karte sie hat',
     sound: 'Soundeffekte',
     soundSub: 'Klicks, Umdrehen, Buzzer und Anstoßen',
-    haptics: 'Vibration',
-    hapticsSub: 'Ein kurzes Brummen beim Tippen',
   },
 
   cards: {
-    noPrompts: 'Keine passenden Fragen. Dreh die Schärfe hoch oder schalte Schauspiel-Fragen wieder ein.',
+    noPrompts: 'Auf dieser Schärfe gibt es noch keine Fragen. Probier eine andere Stufe.',
     hint: 'Irgendwo tippen für die nächste Frage',
     nextA11y: 'Nächste Frage',
   },
@@ -104,9 +102,21 @@ export const de: Strings = {
 
   pick: {
     title: ', wähl die Frage für diese Runde',
-    roundCaptain: (round) => `Runde ${round} · Captain`,
-    noPrompts: 'Keine Fragen passen zu deinen Einstellungen. Dreh die Schärfe hoch oder schalte Schauspiel-Fragen wieder ein.',
+    noPrompts: 'Auf dieser Schärfe gibt es noch keine Fragen. Probier eine andere Stufe oder schreib deine eigene.',
     hint: 'Tippe eine an, um sie zu spielen. Die anderen drei kommen zurück in den Stapel.',
+    writeOwn: 'Eigene Frage',
+  },
+
+  custom: {
+    title: 'Deine eigene Frage',
+    question: 'Frage',
+    questionPlaceholder: 'z. B. Wie mutig bist du bei Spinnen?',
+    low: 'Was 1 bedeutet',
+    high: 'Was 10 bedeutet',
+    lowPlaceholder: 'Gar nicht',
+    highPlaceholder: 'Total',
+    cancel: 'Abbrechen',
+    play: 'Die spielen wir',
   },
 
   deal: {

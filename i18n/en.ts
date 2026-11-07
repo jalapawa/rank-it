@@ -53,16 +53,14 @@ export const en = {
     note: 'Saved on this phone. Spice lives on the home screen.',
     language: 'Language',
     languageSub: 'App and prompts. Applies to new games.',
-    acting: 'Acting prompts',
-    actingSub: 'Off: only talk and finish-the-sentence prompts',
+    easyScale: 'Easy scale',
+    easyScaleSub: 'Plainer words for what 1 and 10 mean, where a card has them',
     sound: 'Sound effects',
     soundSub: 'Clicks, flips, buzzers and clinks',
-    haptics: 'Haptics',
-    hapticsSub: 'A small buzz on taps',
   },
 
   cards: {
-    noPrompts: 'No prompts match. Raise the spice or turn acting prompts back on.',
+    noPrompts: 'No prompts at this spice level yet. Try another level.',
     hint: 'Tap anywhere for the next prompt',
     nextA11y: 'Next prompt',
   },
@@ -109,9 +107,21 @@ export const en = {
 
   pick: {
     title: ', pick this round’s prompt', // follows the captain's name
-    roundCaptain: (round: number) => `Round ${round} · captain`,
-    noPrompts: 'No prompts match your settings. Raise the spice or turn acting prompts back on.',
+    noPrompts: 'No prompts at this spice level yet. Try another level, or write your own.',
     hint: 'Tap one to play it. The other three go back into the deck.',
+    writeOwn: 'Write your own',
+  },
+
+  custom: {
+    title: 'Your own prompt',
+    question: 'Prompt',
+    questionPlaceholder: 'e.g. How brave are you around spiders?',
+    low: 'What 1 means',
+    high: 'What 10 means',
+    lowPlaceholder: 'Not at all',
+    highPlaceholder: 'Completely',
+    cancel: 'Cancel',
+    play: 'Play this one',
   },
 
   deal: {

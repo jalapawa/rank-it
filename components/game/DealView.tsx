@@ -3,12 +3,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { promptsById } from '../../content/deck';
+import { roundPrompt } from '../../content/deck';
 import { captain, currentDealPlayer, type PhoneGame } from '../../engine/round';
 import { useT } from '../../i18n';
 import { usePhoneGame } from '../../store/phoneGame';
 import { colors, fonts, glow, scaleGradient, scaleStops } from '../../theme';
 import { useHaptic } from '../haptics';
+import { useScale } from '../useScale';
 import { playSound } from '../sounds';
 
 /**
@@ -22,13 +23,14 @@ export function DealView({ game, header }: { game: PhoneGame; header: ReactNode 
   const [seen, setSeen] = useState(false);
   const dealNext = usePhoneGame((s) => s.dealNext);
   const haptic = useHaptic();
+  const prompt = roundPrompt(game);
+  const scale = useScale(prompt); // hooks go before the early return below
 
   const player = currentDealPlayer(game);
   if (!player) return null;
   const number = game.numbers[player.id];
   const isCaptain = captain(game).id === player.id;
   const last = game.dealt + 1 >= game.players.length;
-  const prompt = game.promptId ? promptsById.get(game.promptId) : undefined;
 
   return (
     <View style={styles.wrap}>
@@ -47,7 +49,7 @@ export function DealView({ game, header }: { game: PhoneGame; header: ReactNode 
             <View style={styles.scale}>
               <Text style={styles.scaleNum}>1</Text>
               <Text style={[styles.scaleLabel, { color: colors.onCardLow }]} numberOfLines={1}>
-                {prompt.low}
+                {scale.low}
               </Text>
               <LinearGradient
                 colors={scaleGradient}
@@ -57,7 +59,7 @@ export function DealView({ game, header }: { game: PhoneGame; header: ReactNode 
                 style={styles.scaleBar}
               />
               <Text style={[styles.scaleLabel, { color: colors.onCardHigh, textAlign: 'right' }]} numberOfLines={1}>
-                {prompt.high}
+                {scale.high}
               </Text>
               <Text style={styles.scaleNum}>10</Text>
             </View>

@@ -1,7 +1,5 @@
 import * as Haptics from 'expo-haptics';
 
-import { useSettings } from '../store/settings';
-
 export type HapticKind = 'select' | 'light' | 'impact' | 'success';
 
 /**
@@ -25,10 +23,7 @@ export function buzz(kind: HapticKind) {
   }
 }
 
-/** Returns a function that buzzes, but only if haptics are switched on in Settings. */
+/** Returns the buzz function. A hook, so a setting could switch haptics off again later in one place. */
 export function useHaptic() {
-  const enabled = useSettings((s) => s.haptics);
-  return (kind: HapticKind) => {
-    if (enabled) buzz(kind);
-  };
+  return buzz;
 }
