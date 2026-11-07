@@ -13,6 +13,7 @@ import { usePhoneGame } from '../../store/phoneGame';
 import { colors, fonts, glow, scaleGradient, scaleStops, spiceColors } from '../../theme';
 import { useHaptic } from '../haptics';
 import { PenIcon } from '../icons';
+import { useScale } from '../useScale';
 import { playSound } from '../sounds';
 import { CustomPromptModal } from './CustomPromptModal';
 
@@ -168,6 +169,7 @@ function ChoiceCard(props: {
 }) {
   const { prompt: p, index, fall, appear, rowHeight } = props;
   const t = useT();
+  const scale = useScale(p);
   const tint = spiceColors[p.spice - 1];
   // Alternate the tilt so the cards tumble in different directions.
   const tilt = index % 2 === 0 ? -1 : 1;
@@ -215,10 +217,10 @@ function ChoiceCard(props: {
           />
           <View style={styles.labels}>
             <Text style={[styles.scaleLabel, { color: colors.onCardLow }]} numberOfLines={2}>
-              {p.low}
+              {scale.low}
             </Text>
             <Text style={[styles.scaleLabel, { color: colors.onCardHigh, textAlign: 'right' }]} numberOfLines={2}>
-              {p.high}
+              {scale.high}
             </Text>
           </View>
         </View>

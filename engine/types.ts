@@ -20,6 +20,13 @@ export interface Prompt {
   low: string;
   /** Label for the "10" end of the scale */
   high: string;
+  /**
+   * Optional plain-language versions of the labels, for the "easy scale"
+   * setting (for players whose first language isn't the deck's). Missing
+   * means the normal label is already simple enough.
+   */
+  lowEasy?: string;
+  highEasy?: string;
   kind: PromptKind;
   spice: Spice;
 }

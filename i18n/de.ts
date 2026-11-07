@@ -48,6 +48,8 @@ export const de: Strings = {
     note: 'Wird auf diesem Handy gespeichert. Die Schärfe stellst du auf dem Startbildschirm ein.',
     language: 'Sprache',
     languageSub: 'App und Fragen. Gilt für neue Spiele.',
+    easyScale: 'Einfache Skala',
+    easyScaleSub: 'Einfachere Wörter für 1 und 10, wo eine Karte sie hat',
     acting: 'Schauspiel-Fragen',
     actingSub: 'Aus: nur Reden und Satz beenden',
     sound: 'Soundeffekte',

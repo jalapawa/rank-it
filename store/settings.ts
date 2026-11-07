@@ -19,6 +19,8 @@ interface SettingsState {
   spice: Spice;
   includeActing: boolean;
   haptics: boolean;
+  /** Show plain-language scale labels where a prompt has them. */
+  easyScale: boolean;
   /** Drinking game: wrong cards cost sips (shown on the reveal). */
   drinking: DrinkMode;
   /** Sound effects on or off. */
@@ -27,6 +29,7 @@ interface SettingsState {
   setSpice: (spice: Spice) => void;
   setIncludeActing: (on: boolean) => void;
   setHaptics: (on: boolean) => void;
+  setEasyScale: (on: boolean) => void;
   setDrinking: (mode: DrinkMode) => void;
   setSound: (on: boolean) => void;
 }
@@ -40,12 +43,14 @@ export const useSettings = create<SettingsState>()(
       spice: 2,
       includeActing: true,
       haptics: true,
+      easyScale: false,
       drinking: 'off',
       sound: true,
       setLanguage: (language) => set({ language }),
       setSpice: (spice) => set({ spice }),
       setIncludeActing: (includeActing) => set({ includeActing }),
       setHaptics: (haptics) => set({ haptics }),
+      setEasyScale: (easyScale) => set({ easyScale }),
       setDrinking: (drinking) => set({ drinking }),
       setSound: (sound) => set({ sound }),
     }),
@@ -66,6 +71,7 @@ export const useSettings = create<SettingsState>()(
         spice: s.spice,
         includeActing: s.includeActing,
         haptics: s.haptics,
+        easyScale: s.easyScale,
         drinking: s.drinking,
         sound: s.sound,
       }),

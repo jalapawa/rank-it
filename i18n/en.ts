@@ -53,6 +53,8 @@ export const en = {
     note: 'Saved on this phone. Spice lives on the home screen.',
     language: 'Language',
     languageSub: 'App and prompts. Applies to new games.',
+    easyScale: 'Easy scale',
+    easyScaleSub: 'Plainer words for what 1 and 10 mean, where a card has them',
     acting: 'Acting prompts',
     actingSub: 'Off: only talk and finish-the-sentence prompts',
     sound: 'Sound effects',

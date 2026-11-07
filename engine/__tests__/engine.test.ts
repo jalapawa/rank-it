@@ -8,7 +8,7 @@ import deckJson from '../../content/deck.en.json';
 import deckEs from '../../content/deck.es.json';
 import { cardModeReducer, initialCardMode, isLastCard } from '../cardMode';
 import { dealNumbers, nextCaptainIndex } from '../deal';
-import { buildDeck, filterDeck, validateDeck } from '../deck';
+import { buildDeck, filterDeck, scaleLabels, validateDeck } from '../deck';
 import { seededRng } from '../random';
 import { reshuffleAvoiding, shuffle } from '../shuffle';
 import type { Prompt, Spice } from '../types';
@@ -161,5 +161,22 @@ describe('super spicy mode', () => {
   it('still includes every allowed prompt exactly once', () => {
     const d = buildDeck(all, { maxSpice: 5, includeActing: true }, seededRng(1));
     assert.deepEqual([...d].sort(), ['s', 'w', 'x']);
+  });
+});
+
+describe('easy scale', () => {
+  const card: Prompt = { id: 'x', text: 't', low: 'Witness protection', high: 'Wedding bells', kind: 'talk', spice: 2 };
+  it('uses the easy labels when asked and present', () => {
+    assert.deepEqual(scaleLabels({ ...card, lowEasy: 'Terrible', highEasy: 'Perfect' }, true), { low: 'Terrible', high: 'Perfect' });
+  });
+  it('falls back to the normal label for a side without an easy one', () => {
+    assert.deepEqual(scaleLabels({ ...card, lowEasy: 'Terrible' }, true), { low: 'Terrible', high: 'Wedding bells' });
+    assert.deepEqual(scaleLabels(card, true), { low: card.low, high: card.high });
+  });
+  it('ignores easy labels when the setting is off', () => {
+    assert.deepEqual(scaleLabels({ ...card, lowEasy: 'Terrible' }, false), { low: card.low, high: card.high });
+  });
+  it('flags an empty easy label in a deck', () => {
+    assert.equal(validateDeck([{ ...card, lowEasy: ' ' }]).length, 1);
   });
 });

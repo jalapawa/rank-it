@@ -56,6 +56,8 @@ export const es: Strings = {
     note: 'Se guarda en este móvil. El picante se elige en la pantalla de inicio.',
     language: 'Idioma',
     languageSub: 'App y preguntas. Se aplica a partidas nuevas.',
+    easyScale: 'Escala fácil',
+    easyScaleSub: 'Palabras más sencillas para el 1 y el 10, si la carta las tiene',
     acting: 'Preguntas de actuar',
     actingSub: 'Desactivado: solo hablar y terminar la frase',
     sound: 'Efectos de sonido',

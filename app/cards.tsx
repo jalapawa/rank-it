@@ -13,6 +13,7 @@ import { useSettings } from '../store/settings';
 import { colors, fonts } from '../theme';
 import { playSound } from '../components/sounds';
 import { useHaptic } from '../components/haptics';
+import { useScale } from '../components/useScale';
 
 
 export default function CardMode() {
@@ -31,6 +32,7 @@ export default function CardMode() {
   }, [spice, includeActing, language, start]);
 
   const prompt = promptsById.get(game.order[game.position] ?? '');
+  const scale = useScale(prompt);
 
   // -1 = waiting off to the right, 0 = centred, 1 = leaving to the left
   const slide = useRef(new Animated.Value(0)).current;
@@ -78,7 +80,7 @@ export default function CardMode() {
         {prompt ? (
           <Animated.View style={[styles.cardWrap, { opacity, transform: [{ translateX }] }]}>
             <PromptCard text={prompt.text} />
-            <ScaleBar low={prompt.low} high={prompt.high} />
+            <ScaleBar low={scale.low} high={scale.high} />
           </Animated.View>
         ) : (
           <Text style={styles.empty}>{t.cards.noPrompts}</Text>
